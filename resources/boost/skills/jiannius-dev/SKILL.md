@@ -67,12 +67,20 @@ already in context from the guidelines block.
    - **Wait for CI to go green** on the PR head: `gh pr checks <n> --watch`. If a check is red,
      fix it, push, and wait again. Don't write the `Self-check` record while any check is pending
      or red.
+   - **If the repo is out of GitHub Actions credit**, CI can't go green. Every job fails in about
+     two seconds with no steps run and no log, and the run annotation names the billing state. A
+     repo without a paid plan runs on the free monthly credit, so this lasts until the reset. Run
+     what CI would have run, locally on a clean checkout of the PR head (its own worktree and
+     `DB_DATABASE`): the full suite, `migrate:fresh --seed` and `php artisan playbook:check`.
+     A green local run stands in for CI, so don't hold the PR for the reset. If it is still open
+     once the credit is back, re-run CI before it merges.
    - **Recommended:** then click through the change in your own browser. The agents miss what
      only a person notices: whether it looks right, reads clearly and feels quick, on real data
      and at phone width.
    - **Record the results last, in the PR description** (not a comment), under a `## Self-check`
      heading: the `pr-reviewer` verdict and its requirement check, the `qa-tester` result (or
-     "n/a — no UI"), "CI green", and whether you checked it by hand. The record is the signal that
+     "n/a — no UI"), "CI green" (or "CI out of credit — full suite green locally at `<sha>`, N
+     tests"), and whether you checked it by hand. The record is the signal that
      the PR is ready. Your reviewer reads it instead of re-running the agents, so a PR without it
      gets checked again from scratch.
 9. **Ask the lead to review it, and don't merge it yourself.** The lead judges whether the change

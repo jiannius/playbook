@@ -46,6 +46,25 @@ it('agrees with step 8 of the jiannius-dev skill', function () {
         ->toContain('`self-check.md`');
 });
 
+it('falls back to a local run when the repo is out of Actions credit', function () {
+    $root = dirname(__DIR__, 2);
+    $rule = (string) file_get_contents(selfCheckRulePath());
+    $skill = (string) file_get_contents($root.'/resources/boost/skills/jiannius-dev/SKILL.md');
+    $reviewer = (string) file_get_contents($root.'/resources/claude/agents/pr-reviewer.md');
+
+    foreach ([$rule, $skill] as $text) {
+        expect($text)
+            ->toContain('out of GitHub Actions credit')
+            ->toContain('clean checkout of the PR head')
+            ->toContain('`migrate:fresh --seed`')
+            ->toContain('`php artisan playbook:check`')
+            ->toContain('re-run CI before it merges')
+            ->toContain('CI out of credit — full suite green locally at `<sha>`');
+    }
+
+    expect($reviewer)->toContain('no CI run (out of credit)');
+});
+
 it('writes the rule byte for byte, as a regular file', function () {
     $dir = $this->fakeProject(boostJson(), installAgents: false);
 
