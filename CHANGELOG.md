@@ -11,6 +11,25 @@ allow `0.6.0`. A minor release means raising the constraint. A patch release arr
 
 Upgrading across several minors? Do each minor's **Upgrading** steps in order, oldest first.
 
+## v0.6.10 — 2026-11-29
+
+### Changed
+
+- The self-check no longer stalls when a repo runs out of GitHub Actions credit. If every job
+  fails in about two seconds with no steps run, and the run annotation names the billing state,
+  the session runs CI's steps locally on a clean checkout of the PR head: the suite,
+  `pint --test`, `migrate:fresh --seed`, `playbook:check`, `composer audit --locked`, and
+  `npm run build` where assets are built. It records "CI out of credit — full suite green locally
+  at `<sha>`" instead of "CI green", and doesn't wait for the monthly reset. If the credit is back
+  before merge, CI is re-run on the current head first. (#42)
+- `pr-reviewer` reports that state as "no CI run (out of credit)", not as a failing check. (#42)
+
+### Upgrading
+
+1. Run `php artisan boost:update` and commit `.claude/rules/`, `.claude/skills/` and
+   `.claude/agents/`.
+2. Restart Claude Code once.
+
 ## v0.6.9 — 2026-11-24
 
 ### Added
