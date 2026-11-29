@@ -46,6 +46,33 @@ it('agrees with step 8 of the jiannius-dev skill', function () {
         ->toContain('`self-check.md`');
 });
 
+it('falls back to a local run when the repo is out of Actions credit', function () {
+    $root = dirname(__DIR__, 2);
+    $rule = (string) file_get_contents(selfCheckRulePath());
+    $skill = (string) file_get_contents($root.'/resources/boost/skills/jiannius-dev/SKILL.md');
+    $reviewer = (string) file_get_contents($root.'/resources/claude/agents/pr-reviewer.md');
+
+    foreach ([$rule, $skill] as $text) {
+        expect($text)
+            ->toContain('out of GitHub Actions credit')
+            ->toContain('clean checkout of the PR head')
+            ->toContain('`migrate:fresh --seed`')
+            ->toContain('`php artisan playbook:check`')
+            ->toContain('about two seconds with no steps run')
+            ->toContain('`gh run view <run-id>` shows both')
+            ->toContain('`vendor/bin/pint --test`')
+            ->toContain('`composer audit --locked`')
+            ->toContain('`npm run build` if the repo builds assets')
+            ->toContain('wait for the monthly credit')
+            ->toContain('running it again on the new head')
+            ->toContain('re-run CI on the current head')
+            ->toContain('CI out of credit — full suite green locally at `<sha>`');
+    }
+
+    expect($skill)->toContain('re-run CI on the current head and wait for green before it merges');
+    expect($reviewer)->toContain('no CI run (out of credit)');
+});
+
 it('writes the rule byte for byte, as a regular file', function () {
     $dir = $this->fakeProject(boostJson(), installAgents: false);
 
