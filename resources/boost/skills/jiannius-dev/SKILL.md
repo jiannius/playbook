@@ -67,13 +67,17 @@ already in context from the guidelines block.
    - **Wait for CI to go green** on the PR head: `gh pr checks <n> --watch`. If a check is red,
      fix it, push, and wait again. Don't write the `Self-check` record while any check is pending
      or red.
-   - **If the repo is out of GitHub Actions credit**, CI can't go green. Every job fails in about
-     two seconds with no steps run and no log, and the run annotation names the billing state. A
-     repo without a paid plan runs on the free monthly credit, so this lasts until the reset. Run
-     what CI would have run, locally on a clean checkout of the PR head (its own worktree and
-     `DB_DATABASE`): the full suite, `migrate:fresh --seed` and `php artisan playbook:check`.
-     A green local run stands in for CI, so don't hold the PR for the reset. If it is still open
-     once the credit is back, re-run CI before it merges.
+   - **If the repo is out of GitHub Actions credit**, CI can't go green. The tell: every job
+     failed in about two seconds with no steps run and no log, and the run's annotation names the
+     billing state; `gh run view <run-id>` shows both. A fast failure without that annotation is a
+     real red build. A repo without a paid plan runs on the free monthly credit, so this lasts
+     until the reset. Run what CI would have run, locally on a clean checkout of the PR head (its
+     own worktree and `DB_DATABASE`, on MySQL when CI uses it): the full suite,
+     `vendor/bin/pint --test`, `migrate:fresh --seed`, `php artisan playbook:check` and
+     `composer audit --locked`, plus `npm run build` if the repo builds assets and a `gitleaks`
+     scan if you have it. A green local run stands in for CI, so don't wait for the monthly credit
+     to reset. A push after the local run means running it again on the new head. If the credit
+     is back before it merges, re-run CI on the current head (step 9).
    - **Recommended:** then click through the change in your own browser. The agents miss what
      only a person notices: whether it looks right, reads clearly and feels quick, on real data
      and at phone width.
@@ -96,6 +100,8 @@ already in context from the guidelines block.
      reviewer: `gh pr edit <n> --add-reviewer <login>,<login>`.
      Don't request the team itself: on our private repos GitHub dropped a team request without an
      error.
+   - If the Self-check record says "CI out of credit" and the credit is back by merge time,
+     re-run CI on the current head and wait for green before it merges.
    - Confirm the request stuck with `gh pr view <n> --json reviewRequests`. If it's empty, or
      the team has no one to request, ask the developer who should review. Never guess a
      reviewer.

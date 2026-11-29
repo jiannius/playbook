@@ -58,10 +58,18 @@ it('falls back to a local run when the repo is out of Actions credit', function 
             ->toContain('clean checkout of the PR head')
             ->toContain('`migrate:fresh --seed`')
             ->toContain('`php artisan playbook:check`')
-            ->toContain('re-run CI before it merges')
+            ->toContain('about two seconds with no steps run')
+            ->toContain('`gh run view <run-id>` shows both')
+            ->toContain('`vendor/bin/pint --test`')
+            ->toContain('`composer audit --locked`')
+            ->toContain('`npm run build` if the repo builds assets')
+            ->toContain('wait for the monthly credit')
+            ->toContain('running it again on the new head')
+            ->toContain('re-run CI on the current head')
             ->toContain('CI out of credit — full suite green locally at `<sha>`');
     }
 
+    expect($skill)->toContain('re-run CI on the current head and wait for green before it merges');
     expect($reviewer)->toContain('no CI run (out of credit)');
 });
 
