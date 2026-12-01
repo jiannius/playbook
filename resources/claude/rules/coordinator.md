@@ -33,6 +33,6 @@ The coordinator may start local sessions to do work. Their messages reach you th
 
 Agents push only feature branches and open pull requests. Never push to `dev`, `main` or `master`.
 
-In a repo with a coordinator, the coordinator merges a PR into `dev` once its self-check is clean, the run gate is clear and QA has passed where the PR has UI. It escalates to the person a merge that needs their decision. Only a person merges `dev` into `main`, or a PR into `main` where the repo has no `dev`.
+In a repo with a coordinator, the coordinator merges a PR into `dev` once its self-check is clean, the run gate is clear and QA has passed where the PR has UI. It escalates to the person a merge that needs their decision. A PR whose run gate was `hold`, even after the person approved running it, is merged only after the person says so: the coordinator escalates that merge to them. Only a person merges `dev` into `main`, or a PR into `main` where the repo has no `dev`.
 
 A developer working without a coordinator merges as the `jiannius-dev` skill says.

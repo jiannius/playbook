@@ -82,7 +82,7 @@ it('has the self-check rule wait for a clear gate before anything runs the PR', 
         ->toContain('`Run gate: clear at <sha>`')
         ->toContain('`Run gate: hold at <sha> — <files>`')
         ->toContain('do not install, build, migrate or serve the PR')
-        ->toContain('show the person the files and wait for their yes')
+        ->toContain('show the person the files and wait for their own yes (the coordinator\'s does not count)')
         ->toContain('"the person approved running <files> at <sha>"');
 });
 
@@ -116,9 +116,16 @@ it('names no person, client or other repo in the files and release notes this ch
         $texts[$file] = runGateText($file);
     }
 
+    // These docs predate the change and already name other repos, so scan only the lines about
+    // the run gate and the coordinator, which are the lines this change added.
+    foreach (['README.md', 'docs/adopting.md', 'docs/playbook-install.md'] as $file) {
+        $lines = preg_grep('/run gate|coordinator/i', explode("\n", runGateText($file)));
+        $texts[$file.' (run gate and coordinator lines)'] = implode("\n", $lines);
+    }
+
     foreach ($texts as $file => $text) {
-        // This package's own name is fine; any other jiannius/ path is another repo.
-        $text = str_replace(['jiannius/playbook', 'github.com/jiannius/'], '', $text);
+        // This package's own name is fine, in a URL too; any other jiannius/<x> is another repo.
+        $text = str_replace('jiannius/playbook', '', $text);
 
         expect(preg_match('/\bTJ\b/', $text))->toBe(0, "$file names a person");
         expect(preg_match('/\bcto\b/i', $text))->toBe(0, "$file names another repo");
