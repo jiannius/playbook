@@ -20,7 +20,7 @@ This holds even when a skill also matches: a review request goes to `pr-reviewer
 
 ## After a QA report
 
-In an interactive Claude Code session only: when a QA report — from `qa-tester`, or from the `jiannius-qa-tester` skill in this session — ends with `UI changes: yes — N after screenshots in <dir>, manifest <file> (M new screens)`, ask the person once. When every screen is new (`M` equals `N`), ask:
+In an interactive Claude Code session only: when a QA report — from `qa-tester`, or from the `jiannius-qa-tester` skill in this session — ends with `UI changes: yes — N after screenshots in <dir>, manifest <file> (M new screens)`, and a coordinator is running (see `coordinator.md`), send the report to the coordinator with `SendMessage` instead of asking the person. If it answers "review", run the `jiannius-ui-review` skill here and publish round 1 straight away: the page waits for the person, who acts through its buttons. If it answers "no review", carry on without one. With no coordinator, ask the person once. When every screen is new (`M` equals `N`), ask:
 
 > This adds new screens — review them? I'd put the screenshots on a private claude.ai page for you to comment on, and keep a status comment on the PR.
 
@@ -28,6 +28,6 @@ Otherwise ask:
 
 > This involves UI changes — review it? I'd take the "before" shots, put both on a private claude.ai page for you to comment on, and keep a status comment on the PR.
 
-On a yes, run the `jiannius-ui-review` skill here, in this session; never hand it to an agent, because an agent cannot receive the comments. On a no, or no answer, leave it, and don't ask again about that PR. Don't ask while a UI review of that PR is already open in this session: its own rounds end with the same line. If the skill is not available to you, say so rather than running a review by hand.
+On a yes, run the `jiannius-ui-review` skill here, in this session; never hand it to an agent, because an agent cannot receive the comments. On a no, or no answer, leave it, and don't ask again about that PR. Don't ask, or send the report to the coordinator, while a UI review of that PR is already open in this session: its own rounds end with the same line, and don't send it again for a PR the coordinator already answered. If the skill is not available to you, say so rather than running a review by hand.
 
 <!-- Managed by jiannius/playbook and rewritten by boost:update. Change it in the package, or opt out in config/playbook.php and keep your own copy outside this directory. -->
