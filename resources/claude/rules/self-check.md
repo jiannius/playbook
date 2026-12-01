@@ -3,6 +3,7 @@
 After you open a pull request, or push to one, and before you tell anyone it is ready or ask for review:
 
 1. Run `pr-reviewer` on it, and fix any "request changes".
+   Its report ends `Run gate: clear at <sha>` or `Run gate: hold at <sha> — <files>`. Until `clear` for the PR's current head (a push moves it), do not install, build, migrate or serve the PR, here or through `qa-tester`. On `hold`, show the person the files and wait for their own yes (the coordinator's does not count), then tell `qa-tester` "the person approved running <files> at <sha>".
 2. If it touches the UI (views, Livewire, CSS or JS), run `qa-tester`, and fix what it reports.
 3. Wait for CI to go green: `gh pr checks <n> --watch`. If it is red, fix it, push and wait again.
    If every job failed in about two seconds with no steps run, and the run's annotation names the billing state (`gh run view <run-id>` shows both), the repo is out of GitHub Actions credit, which is not a red build. Run what CI would have run, locally on a clean checkout of the PR head: the full suite, `vendor/bin/pint --test`, `migrate:fresh --seed`, `php artisan playbook:check` and `composer audit --locked`, plus `npm run build` if the repo builds assets. Don't wait for the monthly credit to reset. A push after the local run means running it again on the new head. If the credit is back before the PR merges, re-run CI on the current head and wait for green.

@@ -27,7 +27,7 @@ already in context from the guidelines block.
 
 - Work from a **GitHub issue**. Branch off **`dev`**.
 - **Conventional Commits** (`feat:` / `fix:` / `refactor:` / `docs:` / `test:` / `chore:`) — the changelog depends on them.
-- Open a **`feature → dev` PR**, check it yourself with the task agents, then ask the **lead** to review it. Don't merge your own PR unless you are the lead.
+- Open a **`feature → dev` PR**, check it yourself with the task agents, then ask the **lead** to review it. Don't merge your own PR unless you are the lead. Where a coordinator session is running, it merges into `dev` instead (`coordinator.md`).
 - Release is a maintainer-controlled **`dev → main`** merge — not yours to do.
 
 ## Making a change (bug fix / enhancement)
@@ -89,6 +89,9 @@ already in context from the guidelines block.
      gets checked again from scratch.
 9. **Ask the lead to review it, and don't merge it yourself.** The lead judges whether the change
    is what the user asked for, which the self-check can't.
+   - **Where a coordinator session is running** (`coordinator.md`), it merges the PR into `dev`
+     once the self-check is clean, the run gate is clear and QA has passed where the PR has UI.
+     Report the PR to it and skip the rest of this step. With no coordinator, carry on below.
    - The `dev-leader` team lives in the org that owns this repo, which is not always `jiannius`:
      `gh repo view --json owner -q .owner.login` gives `<org>`.
    - **First, check whether the developer is a lead.** Run
