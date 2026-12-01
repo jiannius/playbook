@@ -36,12 +36,12 @@ grep -A1 '"laravel/boost"' composer.lock | head -2
 ## 1. Install the package
 
 ```bash
-composer require --dev "jiannius/playbook:^0.6" -W
+composer require --dev "jiannius/playbook:^0.7" -W
 ```
 
 **Name the constraint.** Left bare, `composer require` can write `"*"` — the first host app got
 exactly that — and then any breaking release lands on the next `composer update` without anyone
-noticing. Check `composer.json` afterwards and make sure it says `^0.6`, not `*`.
+noticing. Check `composer.json` afterwards and make sure it says `^0.7`, not `*`.
 
 **The `-W` is required, not tidiness.** `composer require` does a *partial* update and cannot move a
 package already pinned in your `composer.lock`. If `laravel/boost` is locked below 2.10.3 — the first

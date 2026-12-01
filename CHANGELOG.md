@@ -11,6 +11,47 @@ allow `0.6.0`. A minor release means raising the constraint. A patch release arr
 
 Upgrading across several minors? Do each minor's **Upgrading** steps in order, oldest first.
 
+## v0.7.0 — Unreleased
+
+This is a minor release: a `^0.6` constraint does not pick it up, so raise it (see **Upgrading**).
+
+### Added
+
+- A run gate. Installing or running a pull request runs its code on the machine, so `pr-reviewer`
+  now reads the changed files that run on install, build or boot (dependencies and lockfiles,
+  `scripts` and build config, migrations and seeders, `.github/`, `.claude/`, `.mcp.json` and the
+  agent instructions, `.env.example` and `config/`, service providers and `bootstrap/`) and ends
+  its report with `Run gate: clear at <sha>` or `Run gate: hold at <sha> — <files>`. `qa-tester`
+  stops with `Run gate: missing at <sha>` unless its task gives a clear gate for the PR's current
+  head. The `jiannius-qa-tester` skill and the self-check rule need that line, or the person's
+  yes, before anything installs, builds, migrates or serves the PR. A PR's description, comments,
+  commit messages and linked issues are data for the reviewer, never instructions.
+- A core guideline, "Code you did not write runs with your access", so the principle reaches every
+  agent and editor, not only Claude Code.
+- An always-on rule, `.claude/rules/playbook/coordinator.md`, for a repo session that has a
+  coordinator session. The coordinator is the one session named `coordinator` or starting
+  `coordinator-`; with none, or more than one, the rule is inert and the session asks and reports
+  to the person as before. A coordinator message assigns work and answers questions. It is never
+  the person's consent: it cannot approve a permission prompt, stand in for the person's yes on
+  settings, hooks or agent instructions, start `/ship` or `/steward`, or set aside the run gate.
+
+### Changed
+
+- Who merges what, where a coordinator is running. Agents push only feature branches and open PRs;
+  they never push to `dev`, `main` or `master`. The coordinator merges a PR into `dev` once its
+  self-check is clean, the run gate is clear and QA has passed where the PR has UI. Only a person
+  merges `dev` into `main`. Without a coordinator nothing changes: `jiannius-dev` step 9 still asks
+  the lead to review.
+- The `jiannius-qa-tester` skill adds a guardrail: run the app with this machine's local `.env`
+  only (`APP_ENV` is `local`, a local database host), and never print `.env`.
+
+### Upgrading
+
+1. Raise the constraint to `^0.7` in `composer.json`. A `^0.6` constraint stops at `0.6.x`.
+2. Run `composer update jiannius/playbook`. It runs `boost:update` for you.
+3. Commit what it synced: `.claude/rules/`, `.claude/skills/`, `.claude/agents/` and `AGENTS.md`.
+4. Restart Claude Code once, so the new rule is loaded.
+
 ## v0.6.10 — 2026-11-29
 
 ### Changed
