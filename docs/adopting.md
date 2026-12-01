@@ -74,10 +74,12 @@ Two edits, and the second is the one people miss:
 
 ```json
 {
-    "packages": ["jiannius/atom", "jiannius/playbook"],
+    "packages": ["jiannius/playbook"],
     "skills": ["laravel-best-practices", "livewire-development", "pest-testing", "jiannius-dev", "jiannius-qa-tester"]
 }
 ```
+
+Keep any other package your app already lists in `packages`; add `jiannius/playbook` alongside.
 
 A repo that adds the package to `packages` but leaves `skills` empty or absent gets the guidelines
 and **silently no skills**, on every `boost:update`, forever, with success reported each time. The

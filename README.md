@@ -40,8 +40,8 @@ in the right order: **what** first, then **how it travels**.
 
 | Answer | Goes in |
 |---|---|
-| Every repo, `atom` or not | here — `jiannius/playbook` |
-| Only repos on this `atom` version | `jiannius/atom` |
+| Every repo, on the shared component library or not | here — `jiannius/playbook` |
+| Only repos on this component library version | the component library's package |
 | Only this one codebase | that repo's own constitution, below the managed block |
 | Only repos cloned from now on | wrong home — that is a skeleton copy, and it will drift |
 
@@ -70,7 +70,7 @@ repo's own `CLAUDE.md`. Skill portable, context local, and they compose.
 
 | Where | Carries | Scope |
 |---|---|---|
-| `jiannius/atom` | Laravel / Livewire conventions, linter rulesets | Repos on `atom` — must version-lock with its own code |
+| the component library's package | Laravel / Livewire conventions, linter rulesets | Repos on the component library — must version-lock with its own code |
 | the internal plugin marketplace | Monthly claims, sales, marketer, customer service, business development, email, output styles | **Every session, repo or not** — work that has no codebase to act on |
 | the app skeleton and the package skeleton | Subscriptions, permissions, empty constitution stub, empty `marketing/` | Clone-time scaffolding, never convention text |
 | claude.ai → Organization instructions | Org rules, for teammates with no repo | A settings surface, not a repo |
@@ -126,7 +126,7 @@ latest on the [releases page](https://github.com/jiannius/playbook/releases). Th
 follows each release, so workflows called at `@v0` stay current. [`CHANGELOG.md`](CHANGELOG.md)
 ships in the package with each release's upgrade steps; add the new entry in the release PR.
 
-**Verified end to end** — the app skeleton's wiring, jiannius/skeleton-project#4: it takes the
+**Verified end to end** — the app skeleton's wiring: it takes the
 package, names it in `boost.json` `packages`, seeds the `skills` key, commits `.claude/skills/`,
 and swaps its `tests.yml` for a call into `laravel-ci.yml@v0`. On 2026-09-02 that call went green
 in a private repo — pint, `migrate:fresh --seed` from empty on MySQL 8.0, 39 tests / 91 assertions
