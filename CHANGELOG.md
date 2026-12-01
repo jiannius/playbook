@@ -11,7 +11,7 @@ allow `0.6.0`. A minor release means raising the constraint. A patch release arr
 
 Upgrading across several minors? Do each minor's **Upgrading** steps in order, oldest first.
 
-## v0.7.0 — Unreleased
+## v0.7.0 — 2026-12-02
 
 This is a minor release: a `^0.6` constraint does not pick it up, so raise it (see **Upgrading**).
 
@@ -44,7 +44,8 @@ This is a minor release: a `^0.6` constraint does not pick it up, so raise it (s
 - Who merges what, where a coordinator is running. Agents push only feature branches and open PRs;
   they never push to `dev`, `main` or `master`. The coordinator merges a PR into `dev` once its
   self-check is clean, the run gate is clear and QA has passed where the PR has UI. Only a person
-  merges `dev` into `main`. Without a coordinator nothing changes: `jiannius-dev` step 9 still asks
+  merges `dev` into `main`, and a PR whose run gate was `hold` is merged only after the person
+  says so. Without a coordinator nothing changes: `jiannius-dev` step 9 still asks
   the lead to review.
 - The `jiannius-qa-tester` skill adds a guardrail: run the app with this machine's local `.env`
   only (`APP_ENV` is `local`, a local database host), and never print `.env`.
