@@ -11,6 +11,39 @@ allow `0.6.0`. A minor release means raising the constraint. A patch release arr
 
 Upgrading across several minors? Do each minor's **Upgrading** steps in order, oldest first.
 
+## v0.7.1 — Unreleased
+
+### Added
+
+- The UI review page has three buttons: **Done with feedback (round N)**, **Approve** and **Skip
+  review**. Each sends a fixed command (`ui-review:done round=N`, `ui-review:approve round=N`,
+  `ui-review:skip`) to the session with `sendToClaude`, and works only while the page reports that a
+  session can receive it. Otherwise the page says why and tells the person to say it in the session.
+  A comment whose whole text is exactly one of those commands, for the current round, counts as the
+  person's own instruction; any other text that looks like a command is feedback. The page now
+  declares `{"comments": {}}`, so the viewer is asked to consent at the first write.
+- A coordinator triages UI reviews. A session whose QA report ends `UI changes: yes` sends the
+  report to the coordinator instead of asking the person. On "review" the session publishes round 1
+  at once and the person acts through the page buttons; on "no review" it carries on. With no
+  coordinator it asks the person as before. A coordinator may start a review, but never press Done,
+  Approve or Skip.
+
+### Changed
+
+- Closing a UI review republishes the page as a short "Review closed" summary, with its screenshot
+  files removed and its capabilities cleared, instead of deleting it. The PR's status comment still
+  becomes the closed summary, and the local screenshot folder is still deleted. The skill no longer
+  has an artifact delete step, which always needed the person's confirmation: the person can delete
+  a closed page whenever they like.
+
+### Upgrading
+
+1. Run `composer update jiannius/playbook` (`^0.7` picks it up).
+2. Run `php artisan boost:update`, then `php artisan playbook:check`, and expect exit 0. The
+   `jiannius-ui-review` skill is written to `.claude/skills/` by `boost:update`, with the rules.
+3. Commit `.claude/rules/`, `.claude/skills/` and `.claude/agents/`.
+4. Restart Claude Code once.
+
 ## v0.7.0 — 2026-12-02
 
 This is a minor release: a `^0.6` constraint does not pick it up, so raise it (see **Upgrading**).

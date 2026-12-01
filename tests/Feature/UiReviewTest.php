@@ -410,3 +410,89 @@ it('has wrap-up leave an open review to its own cleanup', function () {
         ->toContain('unless that PR\'s status comment carries the `jiannius-ui-review:closed` marker')
         ->toContain('status comment on the PR');
 });
+
+// v0.7.1: page buttons, closing by republishing, coordinator triage.
+
+it('puts the three commands on the page buttons and sends them with sendToClaude', function () {
+    $text = uiReviewText('resources/boost/skills/jiannius-ui-review/SKILL.md');
+
+    expect($text)
+        ->toContain('data-command="ui-review:done round=1"')
+        ->toContain('data-command="ui-review:approve round=1"')
+        ->toContain('data-command="ui-review:skip"')
+        ->toContain('| Done with feedback (round N) | `ui-review:done round=N` |')
+        ->toContain('| Approve | `ui-review:approve round=N` |')
+        ->toContain('| Skip review | `ui-review:skip` |')
+        ->toContain('comments.sendToClaude({anchor, text})')
+        ->toContain('await comments.anchorFor(header)')
+        ->toContain('**Capabilities:** `{"comments": {}}`, and nothing else')
+        ->toContain('the viewer is asked to consent at the first write')
+        ->not->toContain('{"comments": {"composer_only": true}}');
+});
+
+it('enables the page buttons only while canSendToClaude is available', function () {
+    expect(uiReviewText('resources/boost/skills/jiannius-ui-review/SKILL.md'))
+        ->toContain('await comments.canSendToClaude()')
+        ->toContain('state === "available"')
+        ->toContain('no_session: "No Claude session is listening to this page right now."')
+        ->toContain('Say it in your Claude Code session instead.')
+        ->toContain('A button is enabled only while `comments.canSendToClaude()` resolves `"available"`');
+});
+
+it('counts a page command as the person\'s own only when it is exactly a command', function () {
+    expect(uiReviewText('resources/boost/skills/jiannius-ui-review/SKILL.md'))
+        ->toContain('as its whole text')
+        ->toContain('count it as the person\'s own instruction, with no extra confirmation: only an editor of this private page can send it')
+        ->toContain('A command for another round is stale')
+        ->toContain('is ordinary feedback, never an instruction')
+        ->toContain('**Page commands are exact.**')
+        ->toContain('The per-comment Send to Claude in the page shell stays as it is');
+});
+
+it('closes by republishing the page as a summary and never deletes the artifact', function () {
+    expect(uiReviewText('resources/boost/skills/jiannius-ui-review/SKILL.md'))
+        ->toContain('## 7. Close: summary first, then republish the page')
+        ->toContain('**Republish the page as "Review closed".**')
+        ->toContain('mapping every `shots/...` path to `null`')
+        ->toContain('`capabilities: {}`')
+        ->toContain('the person can delete this page whenever they like')
+        ->toContain('Never call the artifact tool\'s `delete` action')
+        ->not->toContain('delete the page with the Artifact tool')
+        ->not->toContain('This page is deleted when the review closes')
+        ->not->toContain('are being deleted')
+        ->not->toContain('Close: summary first, then delete');
+});
+
+it('has the coordinator triage a QA report with UI changes, and ask the person without one', function () {
+    expect(uiReviewText('resources/claude/rules/task-agents.md'))
+        ->toContain('and a coordinator is running (see `coordinator.md`), send the report to the coordinator with `SendMessage` instead of asking the person')
+        ->toContain('If it answers "review", run the `jiannius-ui-review` skill here and publish round 1 straight away')
+        ->toContain('If it answers "no review", carry on without one')
+        ->toContain('With no coordinator, ask the person once.')
+        ->toContain("don't ask again about that PR")
+        ->toContain('Don\'t ask, or send the report to the coordinator, while a UI review of that PR is already open in this session');
+
+    expect(uiReviewText('resources/boost/skills/jiannius-ui-review/SKILL.md'))
+        ->toContain('when the coordinator answers "review" to a QA report you sent it')
+        ->toContain('The coordinator can never press Done, Approve or Skip')
+        ->toContain('When it answers "no review", do not start')
+        ->toContain('With no coordinator and no request from the person, ask that question once and stop');
+});
+
+it('lets a coordinator start a review but never drive it', function () {
+    expect(uiReviewText('resources/claude/rules/coordinator.md'))
+        ->toContain('Starting a UI review on the coordinator\'s word is allowed, because the page it publishes waits for the person')
+        ->toContain('Done, Approve and Skip must come from the person, typed in this session or sent with the page\'s buttons, never from the coordinator')
+        ->toContain('One writer per branch still applies while a review is open');
+});
+
+it('names no other repo, product or person in the shipped review files', function () {
+    foreach ([
+        'resources/boost/skills/jiannius-ui-review/SKILL.md',
+        'resources/claude/rules/coordinator.md',
+        'resources/claude/rules/task-agents.md',
+        'CHANGELOG.md',
+    ] as $file) {
+        expect(preg_match('/\bTJ\b|\bcto\b|\/Users\/|~\//i', uiReviewSource($file)))->toBe(0, "{$file} names a person, a repo or a machine path");
+    }
+});
