@@ -47,7 +47,7 @@ $packageGuidelines = $this->guidelinesDir($guidelineDir.'/'.$package->majorVersi
 ```
 
 Any composer package can ship `resources/boost/guidelines/*.blade.php` and Boost composes
-it into every enabled agent's file. **`jiannius/atom` already does this** — 386 lines at
+it into every enabled agent's file. **The component library's package already does this** — 386 lines at
 `resources/boost/guidelines/core.blade.php`, live in the vendor directory of every app that
 installs it.
 
@@ -67,7 +67,7 @@ internal lint and test tasks.
 ## What playbook therefore does *not* build
 
 - **No renderer for rules.** Ship `resources/boost/guidelines/*.blade.php`, exactly as
-  `atom` does. `boost:update` delivers it to all thirteen agents.
+  the component library does. `boost:update` delivers it to all thirteen agents.
 - **No agent registry.** Boost's is better and maintained by Laravel.
 - **No `AGENTS.md` / `CLAUDE.md` symlink.** Boost writes both files independently as separate
   targets with the same composed content. A symlink would conflict — Boost would write through
@@ -403,7 +403,7 @@ installed skill names, which `SkillWriter::sync()` later diffs to evict stale on
 The consequence: a repo that lists `jiannius/playbook` under `packages` but has an empty or absent
 `skills` key gets the guidelines and **silently no skills**, on every `boost:update`, forever. It
 is not an error — `boost:update` reports success. The app skeleton's `boost.json` is in exactly
-that state today: `packages` names `jiannius/atom`, and there is no `skills` key at all.
+that state today: `packages` names only the component library, and there is no `skills` key at all.
 
 So the skeleton wiring is two edits, not one: add `jiannius/playbook` to `packages`, **and** seed a
 non-empty `skills` list (or make "run `boost:install` and tick Agent Skills" an onboarding step).
