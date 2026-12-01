@@ -17,7 +17,7 @@ format and adds only the enforcement Boost lacks. See
 | **Dev workflow** | Changing an existing Laravel project: branch off dev, Conventional Commits, review |
 | **QA** | Setting up a PR on Herd, browser-testing, filing or approving, and "after" screenshots when a PR changes the UI |
 | **Use cases** | Generating an app's `docs/use-cases/` from its code and issues, plus a page to read them; the qa-tester tests against them and the dev and reviewer keep them current |
-| **UI review** | A Claude Code loop for a PR's UI changes: before/after screenshots on a private claude.ai page, your comments, fixes in rounds until you approve, a status comment on the PR while it is open, then a text summary |
+| **UI review** | A Claude Code loop for a PR's UI changes: before/after screenshots on a private claude.ai page, your comments, fixes in rounds until you approve (with buttons on the page or in the session), a status comment on the PR while it is open, then a text summary and the page republished as a closed summary |
 | **Task agents** | Eleven Claude Code subagents and the rule that routes work to them, written into .claude/agents/playbook/ and .claude/rules/playbook/ by boost:update |
 | **Run gate** | Before a pull request is installed or run on a machine, `pr-reviewer` reads the files that run on install and build and ends with `Run gate: clear at <sha>`; `qa-tester`, the QA skill and the self-check rule wait for it |
 | **Coordinator rule** | For a repo session that has a coordinator session: whom it reports to, what a coordinator message can and cannot do, and who merges what. Inert without a coordinator; written to .claude/rules/playbook/coordinator.md |

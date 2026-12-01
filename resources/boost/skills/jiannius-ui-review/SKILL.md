@@ -23,7 +23,8 @@ feedback, you hand the fixes to `pr-fixer`, re-test with `qa-tester`, and add th
 page as a new round. It repeats until that person approves. The person drives it with three buttons
 on the page, or by saying the same thing in the session. While it is open, one status comment on
 the PR says where it stands and how to pick it up again. At the end that comment becomes a short
-summary, and the page and the screenshots are deleted.
+summary, the page is republished as a short "Review closed" summary with no screenshots, and the
+local screenshot folder is deleted. The person can delete the closed page whenever they like.
 
 Branch and commit rules are `jiannius-dev`'s, the screenshot rules are section 7 of
 `jiannius-qa-tester`, and the universal rules — production, secrets and customer data, ask when
@@ -103,7 +104,7 @@ an element that moves can lose its pins:
   <p class="meta">feat/invoice-pdf into dev · Round 1 open · 21 Oct 2026</p>
   <p class="how">Pin a comment on a screenshot (comment mode, or its Comment button) and use Send to Claude on each, so Claude can answer and resolve it. Nothing happens until you press Done with feedback below, or tell Claude in your session that you are done.</p>
   <p class="data">Every screenshot uses seeded test data.</p>
-  <p class="temp">This page is deleted when the review closes. A text summary stays on the PR.</p>
+  <p class="temp">When the review closes, this page becomes a short summary without screenshots, and a text summary stays on the PR.</p>
   <div class="actions">
     <button type="button" data-command="ui-review:done round=1" disabled>Done with feedback (round 1)</button>
     <button type="button" data-command="ui-review:approve round=1" disabled>Approve</button>
@@ -189,8 +190,8 @@ an element that moves can lose its pins:
 - The header keeps the same elements every round. Only their text changes: the round number in the
   meta line and, in the Done and Approve buttons, in both their label and their `data-command`.
 - One `<details class="round">` per round, in order, Round 1 first. The current round has `open`.
-  When you add a round, remove `open` from the previous one and change nothing else in it. **Never
-  remove, reorder or rewrite an earlier round.**
+  When you add a round, remove `open` from the previous one and change nothing else in it. **While
+  the review is open, never remove, reorder or rewrite an earlier round.**
 - From Round 2 on, a round opens with notes on what it handled: for each comment, its screenshot id,
   the comment in a few words, what changed and the commit's short SHA, or "no change" and why.
   These notes are the record of which comments are done.
@@ -379,9 +380,11 @@ the review stays open until they approve it. Never call the review done or appro
 If they want to end it without approving, by saying so or with the Skip review button, close it the
 same way and say so in the summary.
 
-## 7. Close: summary first, then delete
+## 7. Close: summary first, then republish the page
 
-**Post the summary to the PR before you delete anything**, so the record outlives the page.
+Approve and Skip both close the review. **Post the summary to the PR before you change the page**, so
+the record outlives the screenshots. The review page itself is never deleted by this skill: deleting
+an artifact always needs the person's confirmation, so the page is republished as a summary instead.
 
 1. Write the summary to `<root>/storage/app/ui-review/pr-<N>/summary.md`. Text only: no screenshots, no
    image links, no customer data.
@@ -401,40 +404,48 @@ Changed
 Not changed
 - <the comment, in a few words>: <why>
 
-The review page and its screenshots are being deleted.
+The review page is being republished as a summary, and its screenshots removed.
 ```
 
 For a review closed without approval, the second line is "Closed without approval by @<login> on
 <date>, after <k> rounds."
 
 2. Replace the status comment's body with the summary, using section 4's `gh api -X PATCH` command
-   with `summary.md`, so the PR carries one comment for the review. If that fails, post the summary
-   as a new comment and delete the old marker comment by its id, so only one marker comment
-   exists. Check it is on the PR (`gh pr view <PR> --comments`). Delete nothing until it
-   is. Note the comment's id: step 3 edits it again.
-3. **Delete only this review's page and folder.** Ask the person once, naming exactly what goes: the
-   page link, and `<root>/storage/app/ui-review/pr-<N>/` with its file count. On a yes:
-   - check no watch is left on the page (`ArtifactComments`, `action: "watch"` with no url lists
-     them) and stop any with `on: false`;
-   - check the page is this review's: read it with the Artifact tool's `read` action. Its `<h1>`
-     must name PR #<N>, and its URL must equal the URL in the `jiannius-ui-review:open` marker you
-     read before the summary replaced it (section 1 or 8; `status.md` holds it too). If either
-     check fails, stop and ask the person;
-   - delete the page with the Artifact tool's `delete` action, which asks the person to confirm. If
-     they decline that prompt, ask whether to try again; never delete without it;
-   - check the folder before you remove it. Compute its path from `<root>` (the repo root, as
-     in section 1) plus `storage/app/ui-review/pr-<N>`. `<N>` must match `^[0-9]+$`. Refuse a symlink
-     (`test -L "<absolute path>"` must fail). Then run `rm -r -- "<absolute path>"`. Remove
-     `storage/app/ui-review` only if it is then empty (`rmdir`);
-   - when the page and the folder are both gone, change the summary's last line in `summary.md` to
-     "The review page and its screenshots were deleted on <date>." and PATCH it onto the comment
-     from step 2, as there. If the person declines the delete, change it to "The review page and its
-     screenshots were kept." and PATCH that instead.
-4. Never delete another review's page or folder, or any artifact you did not publish for this
-   review.
-5. Return the checkout to the branch you noted in section 1, if it is not there already.
-6. Tell the person: the summary's link, and that the page is deleted and the folder removed, or
-   that they were kept.
+   with `summary.md`, so the PR carries one comment for the review, marked `closed`. If that fails,
+   post the summary as a new comment and delete the old marker comment by its id, so only one marker
+   comment exists. Check it is on the PR (`gh pr view <PR> --comments`). Change nothing on the page
+   until it is. Note the comment's id: step 4 edits it again.
+3. **Republish the page as "Review closed".** Check first that the page is this review's: read it
+   with the Artifact tool's `read` action. Its `<h1>` must name PR #<N>, and its URL must equal the
+   URL in the `jiannius-ui-review:open` marker you read before the summary replaced it (section 1 or
+   8; `status.md` holds it too). If either check fails, stop and ask the person. Then:
+   - write the closed page to `<root>/storage/app/ui-review/pr-<N>/index.html`, over the review
+     page: the same `<title>` and `<h1>` pattern, with "Review closed" in the header, and in the
+     body only the PR, the outcome (approved, or closed without approval), the rounds with one line
+     each, and the commit short SHAs with their subjects. No screenshots, no image links, no script,
+     and one line saying the person can delete this page whenever they like;
+   - list the page's files (the Artifact tool's `list` action with `scope: "files"` and the page's
+     url) and publish the same file path and url with `files` mapping every `shots/...` path to
+     `null`, which removes it, and with `capabilities: {}`, so the closed page has no buttons and no
+     comment access. Leave no screenshot behind: list the files again and check only the page is left;
+   - check no watch is left on the page (`ArtifactComments`, `action: "watch"` with no url lists them)
+     and stop any with `on: false`.
+4. **Tell the PR the page was republished, then delete only this review's local folder.** Change the
+   summary's last line in `summary.md` to "The review page was republished as this summary, and its
+   screenshots were removed, on <date>." and PATCH it onto the comment from step 2, as there. If the
+   republish in step 3 failed or was declined, change it to "The review page and its screenshots were
+   kept." and PATCH that instead, and keep the folder. Otherwise check the folder before you remove
+   it. Compute its path from `<root>` (the repo root, as in section 1) plus
+   `storage/app/ui-review/pr-<N>`. `<N>` must match `^[0-9]+$`. Refuse a symlink
+   (`test -L "<absolute path>"` must fail). Then run `rm -r -- "<absolute path>"`. Remove
+   `storage/app/ui-review` only if it is then empty (`rmdir`).
+5. Never touch another review's page or folder, or any artifact you did not publish for this review.
+   Never call the artifact tool's `delete` action: the person can delete the closed page whenever
+   they like, from their artifacts list.
+6. Return the checkout to the branch you noted in section 1, if it is not there already.
+7. Tell the person: the summary's link, that the page now shows the closed summary with no
+   screenshots and they can delete it whenever they like, and that the local folder is removed, or
+   that it was kept.
 
 ## 8. Continuing in a later session
 
@@ -478,7 +489,8 @@ Then carry on from section 5.
 - **Page commands are exact.** `ui-review:done round=N`, `ui-review:approve round=N` and
   `ui-review:skip` count only as a comment's whole text, and only for the current round. Anything
   else is feedback.
-- **The person who started it approves.** Post the summary to the PR before you delete anything, and
-  delete only this review's page and folder, after the person confirms.
+- **The person who started it approves.** Post the summary to the PR before you change the page, and
+  touch only this review's page and folder. You never delete the page: you republish it as a
+  summary, and the person deletes it whenever they like.
 - The universal rules — production, secrets and customer data, ask when unsure — are in the
   guidelines block of this repo's agent file and apply in addition to the above.
