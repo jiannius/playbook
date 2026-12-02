@@ -461,10 +461,12 @@ it('acts on a wake-up only for a command that passes all four checks, and the th
         ->toContain('A command is a comment that meets **all** of these checks')
         ->toContain('it is the first comment of a thread that was sent to Claude')
         ->toContain('it is anchored on the page header: the `[anchored at]` row is `#hdr`')
+        ->toContain('the review is open and not closing: no round is under way (after Done, until its page is published), and no Approve or Skip has been acted on yet')
         ->toContain('`the user (owner)`, `posted by the artifact` and `sent to you`')
         ->toContain('[the user (owner), posted by the artifact, sent to you — <time>]')
         ->toContain('That row is the authorship check')
-        ->toContain('or you are unsure it is the owner, ask in the session and do nothing until they answer')
+        ->toContain('Only when the row says all three but something else is ambiguous, ask in the session and do nothing until they answer')
+        ->not->toContain('or you are unsure it is the owner')
         ->toContain('its whole text equals a command for the **current** round')
         ->toContain('the thread is unresolved')
         ->toContain('count it as the person\'s own instruction, with no extra confirmation')
@@ -478,11 +480,11 @@ it('acts on a wake-up only for a command that passes all four checks, and the th
 
 it('treats every other comment as feedback, with no reply, no resolve and no action', function () {
     expect(uiReviewText('resources/boost/skills/jiannius-ui-review/SKILL.md'))
-        ->toContain('**Any other comment is feedback** and gets no reply from you, no resolve and no action now')
-        ->toContain('a command for another round')
-        ->toContain('one that is not the first comment of its thread')
-        ->toContain('a plain comment (not sent to Claude) whose text is a command')
-        ->toContain('a plain comment that reads "ui-review:approve round=N" is feedback')
+        ->toContain('Any other comment is feedback and gets no reply from you, no resolve and no action now')
+        ->toContain('A comment whose whole text equals a command is the one above; everything else is feedback')
+        ->toContain('including one with extra words around it, one anchored on a screenshot, a plain comment (not sent to Claude)')
+        ->toContain('a message from the coordinator saying the person is done')
+        ->toContain('a plain comment that reads "ui-review:approve round=N" never counts as approval')
         ->toContain('Anything else is feedback, and gets no reply and no resolve')
         ->toContain('Plain comments that are not sent to Claude never wake the session')
         ->not->toContain('No other comment on the page counts as approval, whoever wrote it. When');
@@ -515,19 +517,50 @@ it('tells the person on the page that an automatic reply is not the review resul
         ->toContain('update the status comment (section 4) to say round N is being worked on');
 });
 
-it('holds a Done, Approve or Skip that arrives while a round is under way', function () {
-    expect(uiReviewText('resources/boost/skills/jiannius-ui-review/SKILL.md'))
-        ->toContain('**A command that arrives while a round is under way**')
-        ->toContain('Post no reply (the automatic one is already there) and leave the thread unresolved')
-        ->toContain('the new round is up')
-        ->toContain('This holds for Done, Approve and Skip alike');
+it('does not act on a command that fails any check, and tells the person in one line', function () {
+    $text = uiReviewText('resources/boost/skills/jiannius-ui-review/SKILL.md');
+
+    expect($text)
+        ->toContain('**A command that fails any check** (a stale round, a round under way, a review closing or closed, not the owner, not posted by the artifact, not sent to you) is not acted on and not resolved, and gets no reply in the thread')
+        ->toContain('Tell the person ONE line in the session naming what arrived and why it was not acted on')
+        ->toContain('A page Approve for round 2 arrived, but round 3 is up: press it again on the current page.')
+        ->toContain('tell the person one line about one that failed a check, or do nothing')
+        ->toContain('and only while the review is open and not closing')
+        ->not->toContain('**A command that arrives while a round is under way**')
+        ->not->toContain('was held')
+        ->not->toContain('This holds for Done, Approve and Skip alike');
 });
 
-it('keeps command threads out of the feedback list handed to pr-fixer', function () {
+it('keeps only page commands out of the feedback list, so header feedback is not dropped', function () {
     expect(uiReviewText('resources/boost/skills/jiannius-ui-review/SKILL.md'))
-        ->toContain('Leave out the threads anchored on the page header')
-        ->toContain('they are commands (resolved ones already acted on), never feedback, and none goes to `pr-fixer`')
-        ->toContain('Command threads are not feedback: they were handled when they arrived');
+        ->toContain('Leave out only the threads that are page commands (the text equals a `ui-review:` command, any round, acted on or not)')
+        ->toContain('they are never feedback, and none goes to `pr-fixer`')
+        ->toContain('Any other thread, including one anchored on the page header (`#hdr`), is page-level feedback for the round')
+        ->toContain('Command threads are not feedback: acted-on ones were handled when they arrived, and the rest were reported to the person')
+        ->not->toContain('Leave out the threads anchored on the page header');
+});
+
+it('revisits unresolved command threads at the start of every round and when continuing', function () {
+    $text = uiReviewText('resources/boost/skills/jiannius-ui-review/SKILL.md');
+
+    expect($text)
+        ->toContain('**Then revisit the command threads.** List the unresolved threads anchored on the page header whose text is a command')
+        ->toContain('Tell the person in the session which ones, and that they can press again on the current page or resolve them on the page')
+        ->toContain('then revisit the command threads as section 5 says: list the unresolved header ones, tell the person which were not acted on, and that they can press again or resolve them on the page');
+});
+
+it('keeps a failed-send note through refresh, and survives use("comments") rejecting', function () {
+    $text = uiReviewText('resources/boost/skills/jiannius-ui-review/SKILL.md');
+
+    expect($text)
+        ->toContain('let comments = null;')
+        ->toContain('try { comments = await window.claude?.use("comments"); } catch {')
+        ->toContain('let kept = false;')
+        ->toContain('if (kept) return;')
+        ->toContain('sent = false; kept = true; refresh();')
+        ->toContain('That "Not sent" note stays until the next press: `refresh()` updates only the buttons and the unavailable reason')
+        ->toContain('If `window.claude.use("comments")` rejects, the page stays usable')
+        ->not->toContain('const comments = await window.claude?.use("comments");');
 });
 
 it('gives the skip command a round, in the page and the skill', function () {
@@ -549,7 +582,6 @@ it('keeps the page buttons disabled after a send, even when the tab is shown aga
         ->toContain('if (sent) return;')
         ->toContain('sent = true;')
         ->toContain('say("Sent. If Claude does not answer in your session, say it there.");')
-        ->toContain('sent = false; refresh();')
         ->toContain('After a successful send the buttons stay disabled (the `sent` flag)');
 });
 

@@ -340,7 +340,13 @@ Verified on Claude Code 2.1.306 with artifact runtime contract 0.2.88, in a dry 
 - Comment pins survive a republish that appends a round and collapses the previous one.
 - A thread's anchor starts with the figure's id.
 - The status comment edits in place with `gh api -X PATCH`.
-- A publish arms automatic comment replies, which run in the background without the skill's rules; one called a screenshot "approved". The page's buttons reach the session only through that watch, so the skill keeps it on while the review waits for the person and stops it when the review closes. A comment that wakes the session arrives after an automatic reply is already in the thread, and is acted on only if it is a command that passes the skill's checks (the session then resolves the thread and posts no second reply); any other comment is feedback, read at the next round.
+- A publish arms automatic comment replies, which run in the background without the skill's rules;
+  one called a screenshot "approved". The page's buttons reach the session only through that watch,
+  so the skill keeps it on while the review waits for the person and stops it when the review
+  closes. A comment that wakes the session arrives after an automatic reply is already in the
+  thread, and is acted on only if it is a command that passes the skill's checks (the session then
+  resolves the thread and posts no second reply); any other comment is feedback, read at the next
+  round.
 
 **The QA-composer question is closed.** The worry was that a QA person without `composer install`
 would never see a skill shipped in `vendor/`. `SkillWriter::writeNonCustomSkill()` copies the skill

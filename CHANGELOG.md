@@ -23,13 +23,19 @@ Upgrading across several minors? Do each minor's **Upgrading** steps in order, o
   `{"comments": {}}`, so the viewer is asked to consent at the first write.
 - The review keeps the page's watch on while it waits for the person, because the buttons reach the
   session only through it, and stops it when the review closes. A comment that wakes the session
-  counts as a command only if it is the first comment of a thread sent to Claude, anchored on the
-  page header, written by the person who owns the review, whose whole text is a command for the
-  current round, in an unresolved thread, judged by the attribution row `ArtifactComments` prints (the
-  owner, posted by the artifact, sent to Claude). The platform has already posted an automatic reply
-  in that thread, so the session acts, resolves the thread and posts no second reply, and the page
-  header says that automatic reply is not the review result. Any other comment, including a plain comment that reads like a command, is feedback: no
-  reply, no resolve, no action, read at the next round and never passed to `pr-fixer`.
+  counts as a command only if it passes five checks: it is the first comment of a thread sent to
+  Claude, anchored on the page header, written by the person who owns the review (judged by the
+  attribution row `ArtifactComments` prints: the owner, posted by the artifact, sent to Claude),
+  whose whole text is a command for the current round, in an unresolved thread, and the review is
+  open and not closing (no round under way, and no Approve or Skip acted on yet). The platform has
+  already posted an automatic reply in that thread, so the session acts, resolves the thread and
+  posts no second reply, and the page header says that automatic reply is not the review result. A
+  command that fails any check is not acted on and not resolved, gets no reply in the thread, and
+  the session tells the person one line saying what arrived and why it was not acted on. Unresolved
+  command threads are listed again at the start of every round and when a session continues. Any
+  other comment is feedback: no reply, no resolve, no action, read at the next round and never
+  passed to `pr-fixer`. A page-header thread that is not a command is page-level feedback for the
+  round.
 - A coordinator triages UI reviews. A session whose QA report ends `UI changes: yes` sends the
   report to the coordinator instead of asking the person. On "review" the session publishes round 1
   at once and the person acts through the page buttons; on "no review" it carries on. With no
