@@ -24,13 +24,20 @@ function teamRulesText(string $relative = 'resources/team-rules.md'): string
 it('lives at the path repos import it from, and is short', function () {
     expect(is_file(teamRulesPath()))->toBeTrue();
     expect(teamRulesText())->toContain('`@~/Projects/jiannius/playbook/resources/team-rules.md`');
-    expect(count(file(teamRulesPath())))->toBeLessThan(90);
+    expect(count(file(teamRulesPath())))->toBeLessThan(95);
 });
 
 it('says who imports it, and that repos on playbook must not', function () {
     expect(teamRulesText())
         ->toContain('`CLAUDE.local.md`')
         ->toContain('A repo that is on playbook must not import it');
+});
+
+it('says how the import reaches a worktree', function () {
+    expect(teamRulesText())
+        ->toContain('`.worktreeinclude`')
+        ->toContain('`.git/info/exclude`')
+        ->toContain('`git worktree add`');
 });
 
 it('is not picked up by the sync, which reads only the claude and boost folders', function () {

@@ -10,7 +10,7 @@ type.
 Adopting it in a Laravel package that is tested with Orchestra Testbench, with no `artisan` of its
 own? Skip to [Adopting playbook in a Testbench package](#adopting-playbook-in-a-testbench-package).
 
-## 0. Pre-flight: four commands that tell you what you are in for
+## 0. Pre-flight: commands that tell you what you are in for
 
 Run these before starting. They decide which inputs you pass in step 5, and they are much cheaper to
 read now than as a red build later.
@@ -23,6 +23,7 @@ git check-ignore -v .claude/agents .claude/rules 2>/dev/null || echo 'not ignore
 git branch -a | grep -E '(^|/)dev$' || echo 'no dev branch'
 ls tests/Browser 2>/dev/null || echo 'no browser tests'
 grep -A1 '"laravel/boost"' composer.lock | head -2
+grep -E '"laravel/(boost|mcp|roster)"' composer.json || echo 'none named in composer.json — good'
 ```
 
 | What you see | What it means |
@@ -33,43 +34,57 @@ grep -A1 '"laravel/boost"' composer.lock | head -2
 | `.claude/agents` or `.claude/rules` is ignored | Same as above: step 3 is not optional, and the task agents never reach a clone |
 | No `dev` branch | Pass `base-branch: main` in step 5 |
 | `tests/Browser` exists | Pass `browser-tests: true`, or the suite dies on `PlaywrightNotInstalledException` |
-| `laravel/boost` locked below 2.10.3 | Step 1's `-W` will move it. playbook requires `^2.10.3`; without `-W` you get an older playbook |
+| `laravel/boost` locked below 2.10.3 | Step 1's `-w` will move it. playbook requires `^2.10.3`; without `-w` you get an older playbook. Boost 2.10.3 or later allows `laravel/mcp` 1.x, so composer usually picks it, and requires `laravel/roster` 1.x. Both are major versions, so expect them in the dry-run |
+| `laravel/boost` named in `composer.json` | Remove it in step 1, before the require. `-w` does not move a package your own `composer.json` requires, so a root `laravel/boost` pins you to the version it names |
+| `laravel/mcp` or `laravel/roster` named in `composer.json` | `-w` does not move them either. Remove them the same way (Boost brings them back), or use `-W` after the dry-run |
 | Your current CI has its own `apt-get install` / "Install X" step | Pass `apt-packages: <names>` in step 5 — the runner doesn't have it either |
 
 ## 1. Install the package
 
+Boost arrives with the package — playbook requires `laravel/boost` itself, and pins the version for
+the whole fleet. If your `composer.json` also names `laravel/boost` in `require-dev`, **remove it
+first**: two root constraints on the same package means this repo, not playbook, decides which Boost
+you are on, and `-w` does not move a root requirement. The same goes for `laravel/mcp` and
+`laravel/roster` if you name them: Boost brings both back.
+
 ```bash
-composer require --dev "jiannius/playbook:^0.7" -W
+composer remove --dev laravel/boost --no-update   # only if composer.json names it
+```
+
+Then dry-run, and run it for real:
+
+```bash
+composer require --dev "jiannius/playbook:^0.7" -w --dry-run
+composer require --dev "jiannius/playbook:^0.7" -w
 ```
 
 **Name the constraint.** Left bare, `composer require` can write `"*"` — the first host app got
 exactly that — and then any breaking release lands on the next `composer update` without anyone
 noticing. Check `composer.json` afterwards and make sure it says `^0.7`, not `*`.
 
-**The `-W` is required, not tidiness.** `composer require` does a *partial* update and cannot move a
+**The `-w` is required, not tidiness.** `composer require` does a *partial* update and cannot move a
 package already pinned in your `composer.lock`. If `laravel/boost` is locked below 2.10.3 — the first
 host app was on 2.4.6 — composer resolves the newest playbook that tolerates *your* Boost instead of
 telling you anything. Dry-run on that repo, the difference is silent:
 
 ```
-without -W:   Locking jiannius/playbook (v0.2.2)   Installing laravel/boost (v2.4.6)
-with -W:      Locking jiannius/playbook (v0.2.3)   Upgrading laravel/boost (v2.4.6 => v2.7.0)
+without -w:   Locking jiannius/playbook (v0.2.2)   Installing laravel/boost (v2.4.6)
+with -w:      Locking jiannius/playbook (v0.2.3)   Upgrading laravel/boost (v2.4.6 => v2.7.0)
 ```
 
 You would get an older playbook, miss everything released after it, and keep the Boost version whose
 `SkillWriter` drops the trailing newline from every skill it installs — leaving the installed copy as
 the packaged one minus its last byte, which `playbook:check` then reports as stale on every run.
 
-`-W` moves Boost and what Boost requires. It is not a blanket update of your tree.
-
-Boost arrives with the package — playbook requires `laravel/boost` itself, and pins the version for
-the whole fleet. If your `composer.json` also names `laravel/boost` in `require-dev`, **remove it**
-first: two root constraints on the same package means this repo, not playbook, decides which Boost
-you are on.
-
-```bash
-composer remove --dev laravel/boost --no-update
-```
+**Read the dry-run, and stop on any major bump.** Lowercase `-w` updates Boost and what Boost
+requires, nothing else, and leaves your own root requirements where they are. Uppercase `-W` also
+updates the dependencies of the packages you named that are root requirements, which is much wider in
+practice. In one app `-W` gave 63 updates and 1 removal, including the
+framework minor and two major bumps of transitive packages; `-w` gave 23 updates, Boost's chain only,
+and was enough. Whatever the dry-run shows beyond Boost's chain, or any major version bump, is a
+question for the person who owns the app: stop and ask. Use `-W` only if Boost still won't reach the
+floor with `-w` (for example because `laravel/mcp` or `laravel/roster` is named in your
+`composer.json` and you want to keep it there), and only after asking.
 
 ## 2. Enable it in `boost.json`
 
@@ -232,6 +247,10 @@ job costs a whole billed minute to repeat it.
 
 ## 6. Open the first PR and read it
 
+Before you push, run `vendor/bin/pint --test`. An old lint workflow often runs plain `pint`, which
+rewrites files and never fails, so the app may carry style debt that the shared CI's `pint --test`
+step turns into a red first PR. Fix it in a commit of its own.
+
 The run should show these, in this order:
 
 ```
@@ -334,8 +353,9 @@ The task agents are on for every repo with Claude Code enabled. Three ways to ch
   say "generate the use cases" to write `docs/use-cases/`, and the qa-tester will test against it.
   The marketplace copies of the first two are retired; anyone who still has them installed can
   uninstall them.
-- Every `composer update` re-runs `boost:update` through `post-update-cmd`, so the guidelines and
-  skills stay current on their own. CI catches it when they do not.
+- None of these steps adds a `post-update-cmd` script, so a `composer update` re-runs `boost:update`
+  only in an app that already has one (the app skeleton does). Otherwise run `php artisan boost:update`
+  after a `composer update` and commit the result. CI catches it when you forget.
 - Anything you turned off in step 5 (`check-audit`, `check-secrets`) is a note to come back, not a
   decision. Put it in an issue.
 - A UI review keeps its screenshots in `storage/app/ui-review/`. Laravel's default `storage/app/.gitignore` ignores it; `git check-ignore storage/app/ui-review/x.png` prints the path when it does.
@@ -356,12 +376,14 @@ on `boost:update`, and installs none of the `jiannius-*` skills.
 ### 0. Pre-flight
 
 ```bash
+php -v
 grep -E '"(illuminate/support|orchestra/testbench|laravel/boost)"' composer.json
 git check-ignore -v .claude/skills .claude/agents .claude/rules boost.json AGENTS.md 2>/dev/null || echo 'not ignored — good'
 ```
 
 | What you see | What to do |
 |---|---|
+| `php -v` below 8.3 | **Stop.** playbook requires PHP `^8.3`, and `composer require` fails on 8.2. Switch to 8.3 or later first |
 | `illuminate/support` below `^13.0` | **Stop.** playbook requires `^13.0`. Upgrade first |
 | `orchestra/testbench` missing | Stop. It has to be in `require-dev` already: package mode is the Testbench CLI |
 | `laravel/boost` named in `composer.json` | Remove it in step 1: playbook pins Boost |
@@ -371,12 +393,15 @@ git check-ignore -v .claude/skills .claude/agents .claude/rules boost.json AGENT
 
 ```bash
 composer remove --dev laravel/boost --no-update   # only if composer.json names it
-composer require --dev "jiannius/playbook:^0.7.2" -W
+composer require --dev "jiannius/playbook:^0.7.2" -w --dry-run   # read it; stop on any major bump
+composer require --dev "jiannius/playbook:^0.7.2" -w
 ```
 
-`-W` is required here for the same reason as in an app, and for one more: it moves Boost to 2.11 or
+`-w` is required here for the same reason as in an app, and for one more: it moves Boost to 2.11 or
 later, the first Boost that writes to a package's own root instead of Testbench's skeleton. On an
-older Boost, `playbook:check` and `playbook:sync` stop with exit 2 before writing anything.
+older Boost, `playbook:check` and `playbook:sync` stop with exit 2 before writing anything. The advice
+for an app applies as written: lowercase `-w` updates Boost's chain and nothing else, uppercase `-W`
+updates the rest of the tree, so use `-W` only if Boost still won't reach 2.11 with `-w`, and ask first.
 
 ### 2. Create `boost.json` at the package root
 
@@ -393,10 +418,15 @@ older Boost, `playbook:check` and `playbook:sync` stop with exit 2 before writin
 `skills` must be non-empty, as in an app: it is the on-switch for skills. `cloud` is `false` because
 a package has nothing to deploy, and without it Boost defaults to installing its cloud skill.
 
+`boost:update` rewrites this file: it expands `skills` to every skill it installs (one entry became
+five in the first package) and reformats the JSON. That is expected: commit what it writes.
+
 ### 3. Stop gitignoring the skills, agents and rules
 
 Same rule, same `.gitignore` as [step 3 for an app](#3-stop-gitignoring-the-skills-agents-and-rules):
-ignore only the per-person files under `.claude/`, and commit `boost.json`.
+ignore only the per-person files under `.claude/`, and commit `boost.json`. Add the per-person block
+from there (it covers `.claude/worktrees`) even when nothing is ignored today, so nobody commits their
+local state later.
 
 ### 4. Render and commit
 
@@ -411,7 +441,8 @@ writes `AGENTS.md` relative to the directory you ran it from.
 If the package has a `CLAUDE.md`, make the same one-time move as [step 4 for an app](#4-render-and-commit), now that
 `AGENTS.md` exists. `playbook:check` exits 2 until it is done.
 
-1. Move the constitution from `CLAUDE.md` to below the managed block in `AGENTS.md`.
+1. Move the constitution from `CLAUDE.md` to below the managed block in `AGENTS.md`. If `CLAUDE.md`
+   has no Boost block, there is nothing to pick out of it: append the whole file.
 2. Replace the whole of `CLAUDE.md` with the single line `@AGENTS.md`.
 
 Then render again and check:
@@ -452,24 +483,57 @@ jobs:
 ```
 
 It runs `playbook:check` after the tests, on the highest dependency leg only, and then fails if the
-render left those files different from what is committed. A package with its own
-workflow adds one step after its tests instead:
+render left those files different from what is committed.
+
+**Run it on one PHP version.** Boost writes the running PHP version into `AGENTS.md` ("running on PHP
+8.x"), so with a PHP matrix the check goes red on every leg except the PHP version you ran
+`boost:update` with. A package that calls the shared workflow once per PHP version sets
+`check-playbook-php` to that version, and the step runs on that call only:
 
 ```yaml
-      - run: vendor/bin/testbench playbook:check
-      - run: test -z "$(git status --porcelain -- boost.json AGENTS.md CLAUDE.md .claude)"
+jobs:
+  ci:
+    strategy:
+      matrix:
+        php: ['8.3', '8.4']
+    uses: jiannius/playbook/.github/workflows/package-ci.yml@v0
+    with:
+      php-version: ${{ matrix.php }}
+      check-playbook: true
+      check-playbook-php: '8.4'   # the PHP version you run boost:update with
+```
+
+Left empty, `check-playbook-php` runs the check on whatever `php-version` the call uses, as before.
+A package with its own workflow adds one step after its tests instead, on one PHP version only:
+
+```yaml
+      - name: Guidelines are current
+        if: matrix.php == '8.4'   # the PHP version you ran boost:update with
+        run: |
+          vendor/bin/testbench playbook:check
+          changes="$(git status --porcelain -- boost.json AGENTS.md CLAUDE.md .claude)"
+          if [ -n "$changes" ]; then
+            git status -- boost.json AGENTS.md CLAUDE.md .claude
+            git diff -- boost.json AGENTS.md CLAUDE.md .claude
+            echo "::error::The rendered guidelines differ from what is committed. Run vendor/bin/testbench boost:update locally and commit the result."
+            exit 1
+          fi
 ```
 
 Package CI runs `composer update` with scripts, so the `post-update-cmd` from step 5 re-renders the
-files in CI before the check runs. That means `playbook:check` alone would pass whatever was
-committed, so the step also fails when the render differs from what is committed in `boost.json`,
-`AGENTS.md`, `CLAUDE.md` or `.claude/` (changed, deleted or new files; `composer.lock` is not
-looked at). The usual cause is a new playbook release: run `vendor/bin/testbench boost:update`
-locally, which the same `post-update-cmd` does on every local `composer update`, and commit the
-result.
+files in CI before the check runs. That means `playbook:check` alone passes whatever was committed
+(one package's CI stayed green with a hand-edited skill until the diff step caught it), so **the
+"rendered guidelines differ" step is essential, not optional**: it fails when the render differs from
+what is committed in `boost.json`, `AGENTS.md`, `CLAUDE.md` or `.claude/` (changed, deleted or new
+files; `composer.lock` is not looked at). A bare `test -z "$(git status --porcelain …)"` does the same
+but prints nothing when it fails, which is why the step above prints the status and the diff first.
+The usual cause is a new playbook release: run `vendor/bin/testbench boost:update` locally, which the
+same `post-update-cmd` does on every local `composer update`, and commit the result.
 
 ### What differs from an app, once
 
+- `AGENTS.md` refers to `.ai/rules`, which a package does not have. That reference is Boost's own,
+  and it is expected: leave it alone.
 - No `config/playbook.php`, so no opt-outs. `vendor:publish --tag=playbook-config` does nothing
   useful in a package.
 - Four agents are not installed (`data-backfill`, `data-import`, `data-investigator`, `qa-tester`)

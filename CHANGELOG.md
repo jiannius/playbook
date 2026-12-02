@@ -11,6 +11,53 @@ allow `0.6.0`. A minor release means raising the constraint. A patch release arr
 
 Upgrading across several minors? Do each minor's **Upgrading** steps in order, oldest first.
 
+## v0.7.4 — 2026-12-02
+
+### Added
+
+- `package-ci.yml` input `check-playbook-php` (string, default empty). Boost writes the running PHP
+  version into `AGENTS.md`, so a package that calls the workflow once per PHP version (a matrix on
+  the calling job) sees the playbook check go red on every PHP version except the one it ran
+  `boost:update` with. Set the input to that version and the step runs on that call only. Empty keeps
+  today's behaviour.
+
+### Changed
+
+- `package-ci.yml`: the "rendered guidelines differ" step now prints `git diff` of the rendered files
+  as well as the status before it fails. The concurrency group now includes `php-version` and `dependency-versions`, so two
+  calls of the workflow with a different PHP version or dependency set from one caller no longer
+  cancel each other.
+- `docs/adopting.md`, app: step 1 is now dry-run first, `-w`, and stop on any major bump; `-W` only
+  if Boost still won't reach 2.10.3 with `-w`. The old text said `-W` was not a blanket update, and in
+  one app it was: 63 updates and 1 removal, including the framework minor and two major bumps of
+  transitive packages, against 23 updates with `-w`, which was enough. The package section gets the
+  same advice. Pre-flight notes that Boost 2.10.3 or later brings `laravel/mcp` 1.x and
+  `laravel/roster` 1.x, and step 6 says to run `vendor/bin/pint --test` before the first PR, since an
+  old lint workflow that runs plain `pint` never fails.
+- `docs/adopting.md`, package: pre-flight row for PHP below 8.3; the per-person `.gitignore` block is
+  added even when nothing is ignored; append the whole `CLAUDE.md` when it has no Boost block;
+  `boost:update` expands and reformats `boost.json`, so commit what it writes; the CI step prints
+  `git status` and `git diff` before failing; `AGENTS.md` referring to `.ai/rules` is expected; the
+  "rendered guidelines differ" step is essential, because `playbook:check` alone passed a hand-edited
+  skill in CI; run the check on one PHP version.
+- `resources/team-rules.md`: the header says how to carry `CLAUDE.local.md` into worktrees, with an
+  untracked `.worktreeinclude` (kept out of git through `.git/info/exclude`), since a gitignored file
+  is not copied into a worktree.
+
+### Fixed
+
+- `docs/adopting.md` said every `composer update` re-runs `boost:update` through `post-update-cmd`.
+  No step in the app section adds that script, so it is true only of an app that already has it.
+
+### Upgrading
+
+- Apps have nothing to do.
+- A repo that imports the team rules adds the `.worktreeinclude` step from the file's header, in each
+  clone, once.
+- A package calling `package-ci.yml` at `@v0` gets the diff in the failure output and the wider
+  concurrency group with no change on its side. To run the playbook check on one PHP version only,
+  add `check-playbook-php`.
+
 ## v0.7.3 — 2026-12-02
 
 ### Added
