@@ -24,7 +24,7 @@ function teamRulesText(string $relative = 'resources/team-rules.md'): string
 it('lives at the path repos import it from, and is short', function () {
     expect(is_file(teamRulesPath()))->toBeTrue();
     expect(teamRulesText())->toContain('`@~/Projects/jiannius/playbook/resources/team-rules.md`');
-    expect(count(file(teamRulesPath())))->toBeLessThan(80);
+    expect(count(file(teamRulesPath())))->toBeLessThan(90);
 });
 
 it('says who imports it, and that repos on playbook must not', function () {

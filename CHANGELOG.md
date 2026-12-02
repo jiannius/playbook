@@ -32,6 +32,9 @@ Upgrading across several minors? Do each minor's **Upgrading** steps in order, o
 - Keep the playbook checkout on `main` and pulled: importing repos read it live. Where the checkout
   is missing (a cloud or CI session, for example) the import is skipped silently, so those sessions
   get no team rules.
+- The first session after adding the line shows an approval dialog for the external import: approve
+  it. If it is declined, the import stays disabled and the dialog doesn't appear again, so the rules
+  don't load.
 
 ## v0.7.2 — 2026-12-02
 
