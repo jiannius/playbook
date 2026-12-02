@@ -11,7 +11,7 @@ allow `0.6.0`. A minor release means raising the constraint. A patch release arr
 
 Upgrading across several minors? Do each minor's **Upgrading** steps in order, oldest first.
 
-## v0.7.4 — Unreleased
+## v0.7.4 — 2026-12-02
 
 ### Added
 
