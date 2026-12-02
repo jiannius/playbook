@@ -7,6 +7,9 @@ principle.
 The [specification](playbook-install.md) says *why* the system is shaped this way. This says what to
 type.
 
+Adopting it in a Laravel package that is tested with Orchestra Testbench, with no `artisan` of its
+own? Skip to [Adopting playbook in a Testbench package](#adopting-playbook-in-a-testbench-package).
+
 ## 0. Pre-flight: four commands that tell you what you are in for
 
 Run these before starting. They decide which inputs you pass in step 5, and they are much cheaper to
@@ -338,3 +341,140 @@ The task agents are on for every repo with Claude Code enabled. Three ways to ch
 - A UI review keeps its screenshots in `storage/app/ui-review/`. Laravel's default `storage/app/.gitignore` ignores it; `git check-ignore storage/app/ui-review/x.png` prints the path when it does.
 - In Claude Code's default permission mode, a QA run asks for permission for each Playwright tool it uses. To stop that, allow the tools in your own settings: run `/permissions` and add the server's name as the prompt shows it. The `qa-tester` agent runs its own headless Playwright server, so for it add `mcp__playwright`; when you ask to watch QA and the main session runs it, add the Playwright plugin's `mcp__plugin_playwright_playwright`. That is a personal setting; nothing in the repo changes.
 - The `qa-tester` agent's browser is headless and closes when the agent finishes, so no Chrome window is left open. To watch a QA run, say so ("QA this where I can see it"): the main session runs the skill with the visible Playwright plugin browser instead. The agent downloads `@playwright/mcp` through `npx` on first use.
+
+## Adopting playbook in a Testbench package
+
+A package has no `artisan`, no `config/` directory and no database worth keeping. Its tests run
+under Orchestra Testbench, and its commands run through `vendor/bin/testbench`. Under that binary
+`base_path()` is a throwaway skeleton inside `vendor/`, so playbook works out where the repo is
+itself ("package mode", described in [`playbook-install.md`](playbook-install.md#package-mode)).
+Seven steps, about fifteen minutes. Everything below runs from the package root.
+
+**Needs playbook `^0.7.2`.** v0.7.1 with Boost 2.11 or later deletes `"packages"` from `boost.json`
+on `boost:update`, and installs none of the `jiannius-*` skills.
+
+### 0. Pre-flight
+
+```bash
+grep -E '"(illuminate/support|orchestra/testbench|laravel/boost)"' composer.json
+git check-ignore -v .claude/skills .claude/agents .claude/rules boost.json AGENTS.md 2>/dev/null || echo 'not ignored — good'
+```
+
+| What you see | What to do |
+|---|---|
+| `illuminate/support` below `^13.0` | **Stop.** playbook requires `^13.0`. Upgrade first |
+| `orchestra/testbench` missing | Stop. It has to be in `require-dev` already: package mode is the Testbench CLI |
+| `laravel/boost` named in `composer.json` | Remove it in step 1: playbook pins Boost |
+| Any of the paths ignored | Step 3 is not optional |
+
+### 1. Install the package
+
+```bash
+composer remove --dev laravel/boost --no-update   # only if composer.json names it
+composer require --dev "jiannius/playbook:^0.7.2" -W
+```
+
+`-W` is required here for the same reason as in an app, and for one more: it moves Boost to 2.11 or
+later, the first Boost that writes to a package's own root instead of Testbench's skeleton. On an
+older Boost, `playbook:check` and `playbook:sync` stop with exit 2 before writing anything.
+
+### 2. Create `boost.json` at the package root
+
+```json
+{
+    "agents": ["claude_code"],
+    "cloud": false,
+    "guidelines": true,
+    "packages": ["jiannius/playbook"],
+    "skills": ["jiannius-dev"]
+}
+```
+
+`skills` must be non-empty, as in an app: it is the on-switch for skills. `cloud` is `false` because
+a package has nothing to deploy, and without it Boost defaults to installing its cloud skill.
+
+### 3. Stop gitignoring the skills, agents and rules
+
+Same rule, same `.gitignore` as [step 3 for an app](#3-stop-gitignoring-the-skills-agents-and-rules):
+ignore only the per-person files under `.claude/`, and commit `boost.json`.
+
+### 4. Render and commit
+
+```bash
+vendor/bin/testbench boost:update
+```
+
+Always `vendor/bin/testbench`, always from the package root, never the skeleton's own `artisan`.
+Run from anywhere else, both playbook commands stop with exit 2 and write nothing, because Boost
+writes `AGENTS.md` relative to the directory you ran it from.
+
+If the package has a `CLAUDE.md`, make the same one-time move as [step 4 for an app](#4-render-and-commit), now that
+`AGENTS.md` exists. `playbook:check` exits 2 until it is done.
+
+1. Move the constitution from `CLAUDE.md` to below the managed block in `AGENTS.md`.
+2. Replace the whole of `CLAUDE.md` with the single line `@AGENTS.md`.
+
+Then render again and check:
+
+```bash
+vendor/bin/testbench boost:update
+vendor/bin/testbench playbook:check     # expect: exit 0
+```
+
+Commit `boost.json`, `AGENTS.md`, `CLAUDE.md`, `.claude/skills/`, `.claude/agents/` and
+`.claude/rules/`.
+
+Restart Claude Code in the package once after `boost:update`, as an app's sessions do: new skills
+and agents are only picked up at startup.
+
+### 5. Stay current
+
+Add this to the package's `composer.json`, mirroring an app:
+
+```json
+"scripts": {
+    "post-update-cmd": "@php vendor/bin/testbench boost:update --ansi"
+}
+```
+
+Keep any `post-autoload-dump` script already there.
+
+### 6. CI
+
+On the shared workflow, add one input:
+
+```yaml
+jobs:
+  ci:
+    uses: jiannius/playbook/.github/workflows/package-ci.yml@v0
+    with:
+      check-playbook: true
+```
+
+It runs `playbook:check` after the tests, on the highest dependency leg only, and then fails if the
+render left those files different from what is committed. A package with its own
+workflow adds one step after its tests instead:
+
+```yaml
+      - run: vendor/bin/testbench playbook:check
+      - run: test -z "$(git status --porcelain -- boost.json AGENTS.md CLAUDE.md .claude)"
+```
+
+Package CI runs `composer update` with scripts, so the `post-update-cmd` from step 5 re-renders the
+files in CI before the check runs. That means `playbook:check` alone would pass whatever was
+committed, so the step also fails when the render differs from what is committed in `boost.json`,
+`AGENTS.md`, `CLAUDE.md` or `.claude/` (changed, deleted or new files; `composer.lock` is not
+looked at). The usual cause is a new playbook release: run `vendor/bin/testbench boost:update`
+locally, which the same `post-update-cmd` does on every local `composer update`, and commit the
+result.
+
+### What differs from an app, once
+
+- No `config/playbook.php`, so no opt-outs. `vendor:publish --tag=playbook-config` does nothing
+  useful in a package.
+- Four agents are not installed (`data-backfill`, `data-import`, `data-investigator`, `qa-tester`)
+  and three skills are not (`jiannius-qa-tester`, `jiannius-ui-review`, `jiannius-use-cases`). They
+  need a served app or a real database. A package's UI is checked in the consuming app's PR. That
+  includes Atom, the component library.
+- A package gets seven agents, the routing rules, the guidelines, and the `jiannius-dev` and
+  `jiannius-wrap-up` skills.

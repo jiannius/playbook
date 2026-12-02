@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Jiannius\Playbook\Agents;
 
+use Jiannius\Playbook\Support\Repo;
+
 /**
  * Brings one directory to exactly the set of files playbook ships into it.
  *
@@ -116,7 +118,7 @@ final class ManagedDirectory
             return 'is a symlink';
         }
 
-        $boundary = self::resolve(base_path('.claude'));
+        $boundary = self::resolve(Repo::path('.claude'));
         $resolved = self::resolve($dir);
 
         if ($boundary === null || $resolved === null) {

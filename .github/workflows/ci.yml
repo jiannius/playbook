@@ -37,5 +37,8 @@ jobs:
     # fleet, so the floor is a promise to every repo that installs it — and an
     # untested floor is a guess. The extra leg is another billed minute, which
     # is free here: this repo is public, and public minutes are unmetered.
+    #
+    # check-playbook stays off here (it defaults to false): playbook is the root package in this
+    # repo, and Boost discovers only dependencies, so playbook's own guidelines are invisible to it.
     with:
       dependency-versions: '["lowest","highest"]'

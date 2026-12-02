@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Jiannius\Playbook\Agents;
 
+use Jiannius\Playbook\Support\Repo;
 use Laravel\Boost\Support\Config;
 use Symfony\Component\Console\Output\OutputInterface;
 
@@ -27,8 +28,14 @@ class AgentSync
 
     public function run(OutputInterface $output): int
     {
+        if (($problem = Repo::packageProblem()) !== null) {
+            $output->writeln('<error>'.$problem.'</error>');
+
+            return self::BROKEN;
+        }
+
         if (! $this->config->isValid()) {
-            $output->writeln('<error>Boost is not set up here. Run [php artisan boost:install] first.</error>');
+            $output->writeln('<error>Boost is not set up here. Run ['.Repo::command('boost:install').'] first.</error>');
 
             return self::BROKEN;
         }
@@ -40,12 +47,12 @@ class AgentSync
         }
 
         $this->report($output, AgentCatalog::AGENTS_DIR, $this->directory->sync(
-            base_path(AgentCatalog::AGENTS_DIR),
+            Repo::path(AgentCatalog::AGENTS_DIR),
             $this->withFilenames(AgentCatalog::rendered())
         ));
 
         $this->report($output, AgentCatalog::RULES_DIR, $this->directory->sync(
-            base_path(AgentCatalog::RULES_DIR),
+            Repo::path(AgentCatalog::RULES_DIR),
             AgentCatalog::rules()
         ));
 
@@ -113,9 +120,10 @@ class AgentSync
 
             if (array_key_exists($name, $rendered)) {
                 $output->writeln(sprintf(
-                    '<comment>warning:</comment> `%1$s` has name `%2$s`, the same as a playbook agent. Claude Code will load one of the two at random. Opt out of `%2$s` in config/playbook.php to keep yours, or delete it.',
+                    '<comment>warning:</comment> `%1$s` has name `%2$s`, the same as a playbook agent. Claude Code will load one of the two at random. %3$s',
                     $this->relative($path),
-                    $name
+                    $name,
+                    Repo::clashFix("`{$name}`")
                 ));
             } elseif (in_array($name, $except, true)) {
                 $output->writeln(sprintf('`%s` overridden by the project (`%s`)', $name, $this->relative($path)));
@@ -125,7 +133,7 @@ class AgentSync
 
     private function relative(string $path): string
     {
-        $base = base_path().DIRECTORY_SEPARATOR;
+        $base = Repo::path().DIRECTORY_SEPARATOR;
 
         return str_starts_with($path, $base) ? substr($path, strlen($base)) : $path;
     }

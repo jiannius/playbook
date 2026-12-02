@@ -12,6 +12,16 @@ name: jiannius package ci
 # matrix defaults to ONE leg. Opt into ["lowest","highest"] on a package where
 # the lower bound genuinely matters — it doubles the spend for that repo.
 # See laravel-ci.yml for the full cost notes.
+#
+# PLAYBOOK IN A PACKAGE: set check-playbook once the package has adopted playbook (docs/adopting.md,
+# "Adopting playbook in a Testbench package"). It runs playbook:check as one more step of the
+# highest leg, so it costs no extra billed minute. This job runs `composer update` WITH scripts, so an
+# adopted package's `post-update-cmd` (`vendor/bin/testbench boost:update`) re-renders the files in CI
+# before the check runs, and playbook:check then passes whatever was committed. So the step also
+# fails when the render left boost.json, AGENTS.md, CLAUDE.md or .claude different from what is
+# committed (modified, deleted or new files). The fix is the same either way: run
+# `vendor/bin/testbench boost:update` locally and commit the result. Other files, composer.lock
+# included, are not looked at.
 
 on:
   workflow_call:
@@ -26,6 +36,12 @@ on:
           each extra leg is another whole billed minute on every run.
         type: string
         default: '["highest"]'
+      check-playbook:
+        description: >-
+          Run playbook:check through Testbench. Off by default; turn it on once the package has
+          adopted playbook (docs/adopting.md, "Adopting playbook in a Testbench package").
+        type: boolean
+        default: false
 
 concurrency:
   group: jiannius-package-${{ github.workflow }}-${{ github.ref }}
@@ -79,3 +95,20 @@ jobs:
 
       - name: Tests
         run: vendor/bin/pest
+
+      # Highest leg only: the lowest resolves the oldest Boost the range allows, which may predate
+      # the Boost 2.11 that package mode needs, and playbook:check correctly refuses there.
+      - name: Guidelines are current
+        if: inputs.check-playbook && matrix.dependencies == 'highest'
+        run: |
+          vendor/bin/testbench playbook:check
+
+          # `composer update` already re-rendered these through the package's post-update-cmd, so
+          # the check above cannot tell whether the render was ever committed. Status, not diff:
+          # it also sees files the render created. Only the rendered paths, never composer.lock.
+          changes="$(git status --porcelain -- boost.json AGENTS.md CLAUDE.md .claude)"
+          if [ -n "$changes" ]; then
+            echo "$changes"
+            echo "::error::The rendered guidelines differ from what is committed. Run vendor/bin/testbench boost:update locally and commit the result."
+            exit 1
+          fi

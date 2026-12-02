@@ -25,7 +25,7 @@ format and adds only the enforcement Boost lacks. See
 | **`playbook:check`** | The CI gate. Fails when a repo's agent files are stale, when its installed skills or task agents have drifted, and when they are gitignored so a clone would never see them |
 | **Reusable CI** | `uses: jiannius/playbook/.github/workflows/…@v0` |
 | **Hooks** | Claude Code hook definitions, rendered into `.claude/settings.json` |
-| **Adoption** | [`docs/adopting.md`](docs/adopting.md) — six steps to put an existing app on the standard, and the traps real repos actually had |
+| **Adoption** | [`docs/adopting.md`](docs/adopting.md) — six steps to put an existing app on the standard, and the traps real repos actually had; and the same for a Testbench package, whose `playbook:check` runs through `vendor/bin/testbench` |
 | **The map** | This README — where each piece of the system lives and why |
 | **Onboarding** | `ONBOARDING.md` — what to do in your first hour |
 
@@ -121,7 +121,7 @@ for delivery and enforcement. Against it:
 **Built** — org rules as a Boost guideline (`resources/boost/guidelines/core.blade.php`);
 `playbook:check` and its tests; five reusable CI workflows; the five repo-scoped skills at
 `resources/boost/skills/`; the eleven task agents at `resources/claude/` and `playbook:sync`, which
-writes them and which `boost:update` runs for you. On Packagist since 2026-08-30. The current version is whichever is
+writes them and which `boost:update` runs for you; package mode, so a Testbench package can adopt all of it (v0.7.2, [how](docs/adopting.md#adopting-playbook-in-a-testbench-package)). On Packagist since 2026-08-30. The current version is whichever is
 latest on the [releases page](https://github.com/jiannius/playbook/releases). The `v0` branch
 follows each release, so workflows called at `@v0` stay current. [`CHANGELOG.md`](CHANGELOG.md)
 ships in the package with each release's upgrade steps; add the new entry in the release PR.

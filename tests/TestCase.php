@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Jiannius\Playbook\Tests;
 
 use Jiannius\Playbook\PlaybookServiceProvider;
+use Jiannius\Playbook\Support\Repo;
 use Laravel\Boost\BoostServiceProvider;
 use Laravel\Boost\Install\GuidelineComposer;
 use Laravel\Boost\Install\GuidelineConfig;
@@ -22,8 +23,60 @@ abstract class TestCase extends BaseTestCase
         ];
     }
 
+    protected ?string $originalCwd = null;
+
+    protected ?string $fakePackageRoot = null;
+
+    /**
+     * Make a throwaway directory the package root: Repo::path() resolves into it and the process
+     * runs from it, as `vendor/bin/testbench` does. Undone in tearDown().
+     */
+    protected function fakePackageRoot(?string $root = null): string
+    {
+        $root ??= sys_get_temp_dir().'/playbook-package-'.bin2hex(random_bytes(6));
+
+        is_dir($root) || mkdir($root, 0755, true);
+
+        $this->originalCwd ??= getcwd() ?: null;
+        $this->fakePackageRoot = $root;
+
+        Repo::fakePackage($root);
+        chdir($root);
+
+        return $root;
+    }
+
+    /**
+     * A fixture where the package root and the base path are one directory, with only what a package
+     * installs: the repo-generic skills and agents, none of the app-only ones.
+     */
+    protected function fakePackageProject(): string
+    {
+        $dir = $this->fakeProject(boostJson(['skills' => ['jiannius-dev', 'jiannius-wrap-up']]));
+
+        foreach (Repo::APP_ONLY_SKILLS as $skill) {
+            exec('rm -rf '.escapeshellarg($dir.'/.claude/skills/'.$skill));
+        }
+
+        foreach (Repo::APP_ONLY_AGENTS as $agent) {
+            @unlink($dir.'/.claude/agents/playbook/'.$agent.'.md');
+        }
+
+        return $this->fakePackageRoot($dir);
+    }
+
     protected function tearDown(): void
     {
+        Repo::fakePackage(null);
+
+        if ($this->originalCwd !== null) {
+            chdir($this->originalCwd);
+        }
+
+        if ($this->fakePackageRoot !== null && is_dir($this->fakePackageRoot) && $this->fakePackageRoot !== $this->fakeProject) {
+            exec('rm -rf '.escapeshellarg($this->fakePackageRoot));
+        }
+
         if ($this->fakeProject !== null && is_dir($this->fakeProject)) {
             exec('rm -rf '.escapeshellarg($this->fakeProject));
         }

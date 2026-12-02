@@ -22,5 +22,6 @@ Skip a release only when TJ says so.
 Anything that lands on GitHub here is world-readable: files, commit messages (a squash merge copies
 the branch's commit messages into its body), PR titles, bodies and comments, issues and release
 notes. Never name another repo or org in them, whether a client's or one of our own products. Write
-"a consumer app", "a client repo" or "the app skeleton" instead. Naming the team is fine. Before
-every commit and every `gh` write here, check the text for repo names.
+"a consumer app", "a client repo" or "the app skeleton" instead. Naming the team is fine. The one
+exception is Atom, the component library, which may be named. Every other repo, product or org stays
+unnamed. Before every commit and every `gh` write here, check the text for repo names.

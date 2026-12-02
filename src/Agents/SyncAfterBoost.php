@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Jiannius\Playbook\Agents;
 
 use Illuminate\Console\Events\CommandFinished;
+use Jiannius\Playbook\Support\Repo;
 use Throwable;
 
 /**
@@ -42,8 +43,9 @@ class SyncAfterBoost
             // A failure here must not fail `composer update`: playbook:check in CI reports
             // whatever is missing.
             $event->output->writeln(sprintf(
-                '<error>playbook:sync failed: %s. Run php artisan playbook:sync.</error>',
-                $e->getMessage()
+                '<error>playbook:sync failed: %s. Run %s.</error>',
+                $e->getMessage(),
+                Repo::command('playbook:sync')
             ));
         } finally {
             self::$running = false;
