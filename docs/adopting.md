@@ -451,16 +451,22 @@ jobs:
       check-playbook: true
 ```
 
-It runs `playbook:check` after the tests, on the highest dependency leg only. A package with its own
+It runs `playbook:check` after the tests, on the highest dependency leg only, and then fails if the
+render left those files different from what is committed. A package with its own
 workflow adds one step after its tests instead:
 
 ```yaml
       - run: vendor/bin/testbench playbook:check
+      - run: test -z "$(git status --porcelain -- boost.json AGENTS.md CLAUDE.md .claude)"
 ```
 
-Package CI runs `composer update`, so a new playbook release can turn the next run STALE until
-someone runs `vendor/bin/testbench boost:update` and commits the result. The `post-update-cmd` in
-step 5 does that on every local `composer update`.
+Package CI runs `composer update` with scripts, so the `post-update-cmd` from step 5 re-renders the
+files in CI before the check runs. That means `playbook:check` alone would pass whatever was
+committed, so the step also fails when the render differs from what is committed in `boost.json`,
+`AGENTS.md`, `CLAUDE.md` or `.claude/` (changed, deleted or new files; `composer.lock` is not
+looked at). The usual cause is a new playbook release: run `vendor/bin/testbench boost:update`
+locally, which the same `post-update-cmd` does on every local `composer update`, and commit the
+result.
 
 ### What differs from an app, once
 

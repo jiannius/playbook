@@ -15,11 +15,13 @@ name: jiannius package ci
 #
 # PLAYBOOK IN A PACKAGE: set check-playbook once the package has adopted playbook (docs/adopting.md,
 # "Adopting playbook in a Testbench package"). It runs playbook:check as one more step of the
-# highest leg, so it costs no extra billed minute. This job runs `composer update`, so a new playbook
-# release can turn an adopted package's next run STALE until someone runs
-# `vendor/bin/testbench boost:update` and commits the result. A `post-update-cmd` script in the
-# package's composer.json does that on every local `composer update`, so the commit is usually
-# already there.
+# highest leg, so it costs no extra billed minute. This job runs `composer update` WITH scripts, so an
+# adopted package's `post-update-cmd` (`vendor/bin/testbench boost:update`) re-renders the files in CI
+# before the check runs, and playbook:check then passes whatever was committed. So the step also
+# fails when the render left boost.json, AGENTS.md, CLAUDE.md or .claude different from what is
+# committed (modified, deleted or new files). The fix is the same either way: run
+# `vendor/bin/testbench boost:update` locally and commit the result. Other files, composer.lock
+# included, are not looked at.
 
 on:
   workflow_call:
@@ -98,4 +100,15 @@ jobs:
       # the Boost 2.11 that package mode needs, and playbook:check correctly refuses there.
       - name: Guidelines are current
         if: inputs.check-playbook && matrix.dependencies == 'highest'
-        run: vendor/bin/testbench playbook:check
+        run: |
+          vendor/bin/testbench playbook:check
+
+          # `composer update` already re-rendered these through the package's post-update-cmd, so
+          # the check above cannot tell whether the render was ever committed. Status, not diff:
+          # it also sees files the render created. Only the rendered paths, never composer.lock.
+          changes="$(git status --porcelain -- boost.json AGENTS.md CLAUDE.md .claude)"
+          if [ -n "$changes" ]; then
+            echo "$changes"
+            echo "::error::The rendered guidelines differ from what is committed. Run vendor/bin/testbench boost:update locally and commit the result."
+            exit 1
+          fi

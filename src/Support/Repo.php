@@ -47,6 +47,17 @@ final class Repo
         return (self::isPackage() ? 'vendor/bin/testbench ' : 'php artisan ').$command;
     }
 
+    /**
+     * The way out of an agent name clash. An app can opt the name out in config/playbook.php; a
+     * package has no config file, so it can only rename or delete its own agent.
+     */
+    public static function clashFix(string $name): string
+    {
+        return self::isPackage()
+            ? 'Rename or delete yours.'
+            : sprintf('Opt out of %1$s in config/playbook.php to keep yours, or delete it.', $name);
+    }
+
     /** Boost writes to the package root, not the skeleton, from 2.11.0. */
     public static function boostSupportsPackages(): bool
     {

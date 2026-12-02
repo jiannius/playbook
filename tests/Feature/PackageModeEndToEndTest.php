@@ -76,9 +76,11 @@ it('writes the whole install to the package root and nothing to any skeleton', f
     $shared = dirname(__DIR__, 2).'/vendor/orchestra/testbench-core/laravel';
     $vendorLink = sharedSkeletonVendor();
 
-    ['package' => $package, 'skeleton' => $skeleton] = packageFixture();
+    $package = null;
 
     try {
+        ['package' => $package, 'skeleton' => $skeleton] = packageFixture();
+
         $update = testbench($package, 'boost:update', '--no-interaction');
 
         expect($update->getExitCode())->toBe(0, $update->getOutput().$update->getErrorOutput());
@@ -110,21 +112,25 @@ it('writes the whole install to the package root and nothing to any skeleton', f
             ->and(file_exists($shared.'/boost.json'))->toBeFalse()
             ->and(sharedSkeletonVendor())->toBe($vendorLink);
     } finally {
-        exec('rm -rf '.escapeshellarg($package));
+        $package === null || exec('rm -rf '.escapeshellarg($package));
     }
 })->skip(fn () => ! Repo::boostSupportsPackages(), 'package mode needs Boost 2.11');
 
 it('refuses to sync from outside the package root, and writes nothing', function () {
-    ['package' => $package] = packageFixture();
+    $vendorLink = sharedSkeletonVendor();
+    $package = null;
 
     try {
+        ['package' => $package] = packageFixture();
+
         $process = new Process([PHP_BINARY, dirname(__DIR__, 2).'/vendor/bin/testbench', 'playbook:sync'], sys_get_temp_dir(), ['TESTBENCH_WORKING_PATH' => $package]);
         $process->setTimeout(120)->run();
 
         expect($process->getExitCode())->toBe(2)
             ->and($process->getOutput().$process->getErrorOutput())->toContain('Run this from the package root')
-            ->and(is_file($package.'/.claude/agents/playbook/architect.md'))->toBeFalse();
+            ->and(is_file($package.'/.claude/agents/playbook/architect.md'))->toBeFalse()
+            ->and(sharedSkeletonVendor())->toBe($vendorLink);
     } finally {
-        exec('rm -rf '.escapeshellarg($package));
+        $package === null || exec('rm -rf '.escapeshellarg($package));
     }
 })->skip(fn () => ! Repo::boostSupportsPackages(), 'package mode needs Boost 2.11');

@@ -132,6 +132,23 @@ describe('what a package skips', function () {
         $this->artisan('playbook:check')->assertExitCode(CheckCommand::OK);
     })->skip(fn () => ! Repo::boostSupportsPackages(), 'package mode needs Boost 2.11');
 
+    it('tells a package to rename or delete a clashing agent, not to opt out in a config it has no way to have', function () {
+        $dir = $this->fakePackageProject();
+        agentsGuidelinesCurrent($dir, $this->renderedGuidelines());
+        projectAgent($dir, 'mine.md', 'debugger');
+
+        // No trailing full stop: the check's bullet list wraps at 80 columns.
+        $this->artisan('playbook:check')
+            ->assertExitCode(CheckCommand::BROKEN)
+            ->expectsOutputToContain('Rename or delete yours')
+            ->doesntExpectOutputToContain('config/playbook.php');
+
+        $this->artisan('playbook:sync')
+            ->assertExitCode(0)
+            ->expectsOutputToContain('Rename or delete yours')
+            ->doesntExpectOutputToContain('config/playbook.php');
+    })->skip(fn () => ! Repo::boostSupportsPackages(), 'package mode needs Boost 2.11');
+
     it('still demands the repo-generic skills', function () {
         $dir = $this->fakePackageProject();
         agentsGuidelinesCurrent($dir, $this->renderedGuidelines());

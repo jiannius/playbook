@@ -398,9 +398,10 @@ class CheckCommand extends Command
 
                 if (array_key_exists($name, $renderedNames)) {
                     $broken[] = sprintf(
-                        '%1$s has name %2$s, the same as a playbook agent. Claude Code will load one of the two at random. Opt out of %2$s in config/playbook.php to keep yours, or delete it.',
+                        '%1$s has name %2$s, the same as a playbook agent. Claude Code will load one of the two at random. %3$s',
                         $shown,
-                        $name
+                        $name,
+                        Repo::clashFix($name)
                     );
                     $this->components->twoColumnDetail('Project agent <fg=gray>'.$shown.'</>', '<fg=red>CLASH</>');
                 } elseif (in_array($name, $except, true)) {

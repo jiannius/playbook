@@ -27,10 +27,12 @@ Upgrading across several minors? Do each minor's **Upgrading** steps in order, o
   `boost.json`. The provider now puts Boost's manager back, in package mode only.
 - In a package, four agents (`data-backfill`, `data-import`, `data-investigator`, `qa-tester`) and
   three skills (`jiannius-qa-tester`, `jiannius-ui-review`, `jiannius-use-cases`) are not
-  installed. A package has no config file, so this is fixed. Leftovers are removed by sync and
-  reported by the check as RETIRED.
+  installed. A package has no config file, so this is fixed. Sync removes leftover agents and rules
+  from an earlier install, and the check reports them as RETIRED. Leftover skills are removed by
+  Boost on `boost:update`.
 - The `check-playbook` input on `package-ci.yml` runs `playbook:check` through Testbench, on the
-  highest leg only. Off by default.
+  highest leg only, then fails if the re-render that `composer update` runs left the committed
+  guidelines, agents, rules or skills different. Off by default.
 - [Adopting playbook in a Testbench package](docs/adopting.md#adopting-playbook-in-a-testbench-package).
 
 ### Fixed

@@ -120,9 +120,10 @@ class AgentSync
 
             if (array_key_exists($name, $rendered)) {
                 $output->writeln(sprintf(
-                    '<comment>warning:</comment> `%1$s` has name `%2$s`, the same as a playbook agent. Claude Code will load one of the two at random. Opt out of `%2$s` in config/playbook.php to keep yours, or delete it.',
+                    '<comment>warning:</comment> `%1$s` has name `%2$s`, the same as a playbook agent. Claude Code will load one of the two at random. %3$s',
                     $this->relative($path),
-                    $name
+                    $name,
+                    Repo::clashFix("`{$name}`")
                 ));
             } elseif (in_array($name, $except, true)) {
                 $output->writeln(sprintf('`%s` overridden by the project (`%s`)', $name, $this->relative($path)));

@@ -637,10 +637,17 @@ held back by a patch release; the floor can rise at the next minor and the refus
 fixed: four agents (`data-backfill`, `data-import`, `data-investigator`, `qa-tester`) and three
 skills (`jiannius-qa-tester`, `jiannius-ui-review`, `jiannius-use-cases`). Each needs a served app
 or a database holding real data. The agents use the existing `agents.except` mechanism and the skills
-use Boost's `skills.exclude`, so `playbook:check` reads the same lists the writers do. Leftovers from
-an earlier install are removed by sync and reported as RETIRED by check. The check now also honours
+use Boost's `skills.exclude`, so `playbook:check` reads the same lists the writers do. Leftover agents and rules from
+an earlier install are removed by sync and reported as RETIRED by check; leftover skills are removed
+by Boost on `boost:update`. The check now also honours
 `boost.skills.exclude` in an app: an app that excluded a `jiannius-*` skill used to be told it was
 MISSING.
+
+**Package CI re-renders, so it compares.** `package-ci.yml` runs `composer update` with scripts, and an
+adopted package's `post-update-cmd` runs `boost:update`, so the files are re-rendered before
+`playbook:check` looks at them and the check alone passes whatever was committed. The `check-playbook`
+step therefore also fails when `git status` shows a difference in `boost.json`, `AGENTS.md`, `CLAUDE.md`
+or `.claude/` afterwards. `composer.lock`, which `composer update` rewrites, is not in that list.
 
 **Playbook does not adopt package mode in its own repo.** Boost discovers dependencies and never the
 root package, so its own guidelines are invisible to it, and a committed `.claude/rules/playbook/`
