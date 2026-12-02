@@ -20,7 +20,7 @@ This holds even when a skill also matches: a review request goes to `pr-reviewer
 
 ## After a QA report
 
-In an interactive Claude Code session only: when a QA report — from `qa-tester`, or from the `jiannius-qa-tester` skill in this session — ends with `UI changes: yes — N after screenshots in <dir>, manifest <file> (M new screens)`, and a coordinator is running (see `coordinator.md`), send the report to the coordinator with `SendMessage` instead of asking the person. If it answers "review", run the `jiannius-ui-review` skill here and publish round 1 straight away: the page waits for the person, who acts through its buttons. If it answers "no review", carry on without one. With no coordinator, ask the person once. When every screen is new (`M` equals `N`), ask:
+In an interactive Claude Code session only: when a QA report — from `qa-tester`, or from the `jiannius-qa-tester` skill in this session — ends with `UI changes: yes — N after screenshots in <dir>, manifest <file> (M new screens)`, and a coordinator is running (see `coordinator.md`), send the report to the coordinator with `SendMessage` instead of asking the person. If it answers "review", run the `jiannius-ui-review` skill here and publish round 1 straight away: the page waits for the person, who acts through its buttons. If it answers "no review", carry on without one. If the coordinator does not answer, ask the person as below. With no coordinator, ask the person once. When every screen is new (`M` equals `N`), ask:
 
 > This adds new screens — review them? I'd put the screenshots on a private claude.ai page for you to comment on, and keep a status comment on the PR.
 
