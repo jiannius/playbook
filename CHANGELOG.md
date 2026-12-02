@@ -24,8 +24,9 @@ Upgrading across several minors? Do each minor's **Upgrading** steps in order, o
 ### Changed
 
 - `package-ci.yml`: the "rendered guidelines differ" step now prints `git diff` of the rendered files
-  as well as the status before it fails. The concurrency group now includes `php-version`, so two
-  calls of the workflow for different PHP versions from one caller no longer cancel each other.
+  as well as the status before it fails. The concurrency group now includes `php-version` and `dependency-versions`, so two
+  calls of the workflow with a different PHP version or dependency set from one caller no longer
+  cancel each other.
 - `docs/adopting.md`, app: step 1 is now dry-run first, `-w`, and stop on any major bump; `-W` only
   if Boost still won't reach 2.10.3 with `-w`. The old text said `-W` was not a blanket update, and in
   one app it was: 63 updates and 1 removal, including the framework minor and two major bumps of
@@ -53,7 +54,7 @@ Upgrading across several minors? Do each minor's **Upgrading** steps in order, o
 - Apps have nothing to do.
 - A repo that imports the team rules adds the `.worktreeinclude` step from the file's header, in each
   clone, once.
-- A package calling `package-ci.yml` at `@v0` gets the diff in the failure output and the PHP-specific
+- A package calling `package-ci.yml` at `@v0` gets the diff in the failure output and the wider
   concurrency group with no change on its side. To run the playbook check on one PHP version only,
   add `check-playbook-php`.
 

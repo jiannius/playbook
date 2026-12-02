@@ -55,7 +55,7 @@ on:
         default: ''
 
 concurrency:
-  group: jiannius-package-${{ github.workflow }}-${{ inputs.php-version }}-${{ github.ref }}
+  group: jiannius-package-${{ github.workflow }}-${{ inputs.php-version }}-${{ inputs.dependency-versions }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

@@ -10,12 +10,13 @@ on `main` and pulled. A repo that is on playbook must not import it: it already 
 
 A gitignored file is not copied into a git worktree, so a session in a worktree would get none of
 this. To carry it over, keep an untracked `.worktreeinclude` at the repo root containing the line
-`CLAUDE.local.md`, and keep it out of git by adding `.worktreeinclude` to `.git/info/exclude`. Claude
-Code copies the gitignored files that match it (gitignore syntax) into the worktrees it creates. A
-worktree made by hand with `git worktree add` gets no copy: copy `CLAUDE.local.md` into it yourself.
+`CLAUDE.local.md`, and keep it out of git by adding `.worktreeinclude` to the `.git/info/exclude` of the
+main clone (in a worktree, `.git` is a file). Claude Code copies the gitignored files that match it
+(gitignore syntax) into the worktrees it creates. A worktree made by hand with `git worktree add` gets
+no copy: copy `CLAUDE.local.md` into it yourself.
 
-The first time Claude Code meets an import from outside the project, it shows an approval dialog
-listing the files: approve it. If you decline, the import stays disabled and the dialog doesn't appear again.
+The first time Claude Code meets an import from outside the project, it shows an approval dialog listing
+the files: approve it. If you decline, the import stays disabled and the dialog doesn't appear again.
 
 ## Precedence
 

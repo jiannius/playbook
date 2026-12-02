@@ -23,6 +23,7 @@ git check-ignore -v .claude/agents .claude/rules 2>/dev/null || echo 'not ignore
 git branch -a | grep -E '(^|/)dev$' || echo 'no dev branch'
 ls tests/Browser 2>/dev/null || echo 'no browser tests'
 grep -A1 '"laravel/boost"' composer.lock | head -2
+grep -E '"laravel/(boost|mcp|roster)"' composer.json || echo 'none named in composer.json — good'
 ```
 
 | What you see | What it means |
@@ -33,12 +34,24 @@ grep -A1 '"laravel/boost"' composer.lock | head -2
 | `.claude/agents` or `.claude/rules` is ignored | Same as above: step 3 is not optional, and the task agents never reach a clone |
 | No `dev` branch | Pass `base-branch: main` in step 5 |
 | `tests/Browser` exists | Pass `browser-tests: true`, or the suite dies on `PlaywrightNotInstalledException` |
-| `laravel/boost` locked below 2.10.3 | Step 1's `-w` will move it. playbook requires `^2.10.3`; without `-w` you get an older playbook. Boost 2.10.3 or later brings `laravel/mcp` 1.x and `laravel/roster` 1.x with it, both major versions, so expect them in the dry-run |
+| `laravel/boost` locked below 2.10.3 | Step 1's `-w` will move it. playbook requires `^2.10.3`; without `-w` you get an older playbook. Boost 2.10.3 or later allows `laravel/mcp` 1.x, so composer usually picks it, and requires `laravel/roster` 1.x. Both are major versions, so expect them in the dry-run |
+| `laravel/boost` named in `composer.json` | Remove it in step 1, before the require. `-w` does not move a package your own `composer.json` requires, so a root `laravel/boost` pins you to the version it names |
+| `laravel/mcp` or `laravel/roster` named in `composer.json` | `-w` does not move them either. Remove them the same way (Boost brings them back), or use `-W` after the dry-run |
 | Your current CI has its own `apt-get install` / "Install X" step | Pass `apt-packages: <names>` in step 5 — the runner doesn't have it either |
 
 ## 1. Install the package
 
-Dry-run first, then run it for real:
+Boost arrives with the package — playbook requires `laravel/boost` itself, and pins the version for
+the whole fleet. If your `composer.json` also names `laravel/boost` in `require-dev`, **remove it
+first**: two root constraints on the same package means this repo, not playbook, decides which Boost
+you are on, and `-w` does not move a root requirement. The same goes for `laravel/mcp` and
+`laravel/roster` if you name them: Boost brings both back.
+
+```bash
+composer remove --dev laravel/boost --no-update   # only if composer.json names it
+```
+
+Then dry-run, and run it for real:
 
 ```bash
 composer require --dev "jiannius/playbook:^0.7" -w --dry-run
@@ -64,21 +77,14 @@ You would get an older playbook, miss everything released after it, and keep the
 the packaged one minus its last byte, which `playbook:check` then reports as stale on every run.
 
 **Read the dry-run, and stop on any major bump.** Lowercase `-w` updates Boost and what Boost
-requires, nothing else. Uppercase `-W` updates the dependencies of your own requirements too, which
-is a blanket update of your tree. In one app `-W` gave 63 updates and 1 removal, including the
+requires, nothing else, and leaves your own root requirements where they are. Uppercase `-W` also
+updates the dependencies of the packages you named that are root requirements, which is much wider in
+practice. In one app `-W` gave 63 updates and 1 removal, including the
 framework minor and two major bumps of transitive packages; `-w` gave 23 updates, Boost's chain only,
 and was enough. Whatever the dry-run shows beyond Boost's chain, or any major version bump, is a
 question for the person who owns the app: stop and ask. Use `-W` only if Boost still won't reach the
-floor with `-w`, and only after asking.
-
-Boost arrives with the package — playbook requires `laravel/boost` itself, and pins the version for
-the whole fleet. If your `composer.json` also names `laravel/boost` in `require-dev`, **remove it**
-first: two root constraints on the same package means this repo, not playbook, decides which Boost
-you are on.
-
-```bash
-composer remove --dev laravel/boost --no-update
-```
+floor with `-w` (for example because `laravel/mcp` or `laravel/roster` is named in your
+`composer.json` and you want to keep it there), and only after asking.
 
 ## 2. Enable it in `boost.json`
 
@@ -502,6 +508,7 @@ A package with its own workflow adds one step after its tests instead, on one PH
 
 ```yaml
       - name: Guidelines are current
+        if: matrix.php == '8.4'   # the PHP version you ran boost:update with
         run: |
           vendor/bin/testbench playbook:check
           changes="$(git status --porcelain -- boost.json AGENTS.md CLAUDE.md .claude)"
