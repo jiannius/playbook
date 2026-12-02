@@ -116,6 +116,9 @@ it('names no person, client or other repo in the files and release notes this ch
         $texts[$file] = runGateText($file);
     }
 
+    // The team rules file names this package's own checkout in its import line, and nothing else.
+    $texts['resources/team-rules.md'] = str_replace('`@~/Projects/jiannius/playbook/resources/team-rules.md`', '', runGateText('resources/team-rules.md'));
+
     // These docs predate the change and already name other repos, so scan only the lines about
     // the run gate and the coordinator, which are the lines this change added.
     foreach (['README.md', 'docs/adopting.md', 'docs/playbook-install.md'] as $file) {

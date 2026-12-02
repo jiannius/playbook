@@ -11,6 +11,31 @@ allow `0.6.0`. A minor release means raising the constraint. A patch release arr
 
 Upgrading across several minors? Do each minor's **Upgrading** steps in order, oldest first.
 
+## v0.7.3 — 2026-12-02
+
+### Added
+
+- `resources/team-rules.md`: the team rules with no stack in them (coordinator limits, branches and
+  pull requests, the run gate, test what changed, the self-check, universal rules, what to escalate),
+  for a repo that cannot run playbook, such as one on an older framework version or on another stack
+  entirely. The repo imports it from the local playbook checkout with one line in its gitignored
+  `CLAUDE.local.md` (the file's header gives the exact line), so there is no copy to drift. The path
+  `resources/team-rules.md` is a public contract. Nothing syncs, installs or checks the file;
+  `tests/Feature/TeamRulesTest.php` keeps it in step with the coordinator rule, the self-check rule
+  and the run gate.
+
+### Upgrading
+
+- Apps on playbook have nothing to do, and must not import the file: they already get these rules.
+- A repo without playbook adds the one `@` line to its `CLAUDE.local.md` (gitignored) and restarts
+  Claude Code.
+- Keep the playbook checkout on `main` and pulled: importing repos read it live. Where the checkout
+  is missing (a cloud or CI session, for example) the import is skipped silently, so those sessions
+  get no team rules.
+- The first session after adding the line shows an approval dialog for the external import: approve
+  it. If it is declined, the import stays disabled and the dialog doesn't appear again, so the rules
+  don't load.
+
 ## v0.7.2 — 2026-12-02
 
 ### Added
