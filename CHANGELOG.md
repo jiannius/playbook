@@ -11,6 +11,42 @@ allow `0.6.0`. A minor release means raising the constraint. A patch release arr
 
 Upgrading across several minors? Do each minor's **Upgrading** steps in order, oldest first.
 
+## v0.7.2 — Unreleased
+
+### Added
+
+- Package mode. In a Laravel package tested with Orchestra Testbench, playbook now writes
+  `.claude/agents/`, `.claude/rules/` and the check's reads to the package root, not to Testbench's
+  skeleton under `vendor/`. It is on only under the `vendor/bin/testbench` binary, never under
+  `php artisan` or Pest, so an app that has Testbench in `require-dev` is unchanged. It needs
+  Laravel Boost 2.11 or later in a package: on an older Boost, `playbook:check` and `playbook:sync`
+  stop with exit 2 before writing anything, and so do they when run from outside the package root.
+  playbook's own Boost floor is unchanged.
+- In a package, discovery works again. `laravel/roster` rebinds Boost's Testbench-aware project
+  manager with a plain one, so `boost:update` found no package and dropped `"packages"` from
+  `boost.json`. The provider now puts Boost's manager back, in package mode only.
+- In a package, four agents (`data-backfill`, `data-import`, `data-investigator`, `qa-tester`) and
+  three skills (`jiannius-qa-tester`, `jiannius-ui-review`, `jiannius-use-cases`) are not
+  installed. A package has no config file, so this is fixed. Leftovers are removed by sync and
+  reported by the check as RETIRED.
+- The `check-playbook` input on `package-ci.yml` runs `playbook:check` through Testbench, on the
+  highest leg only. Off by default.
+- [Adopting playbook in a Testbench package](docs/adopting.md#adopting-playbook-in-a-testbench-package).
+
+### Fixed
+
+- `playbook:check` now honours `boost.skills.exclude`. An app that excluded a `jiannius-*` skill
+  was told the skill was MISSING.
+- Fix lines say `vendor/bin/testbench` in a package, not `php artisan`.
+
+### Upgrading
+
+- **Apps:** nothing to do. Run `composer update jiannius/playbook`; no file this release ships
+  changes, so no `boost:update` is needed.
+- **Packages:** new. Follow "Adopting playbook in a Testbench package" in `docs/adopting.md`, and
+  require `^0.7.2`: v0.7.1 on Boost 2.11 deletes `"packages"` from `boost.json` on `boost:update`.
+  Restart Claude Code in the package once after the first `boost:update`.
+
 ## v0.7.1 — 2026-12-02
 
 ### Added

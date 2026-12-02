@@ -598,6 +598,60 @@ same sentence, so the guideline and both agents change together.
 **Each teammate restarts Claude Code once after the first pull.** A brand-new agents directory is
 only picked up at startup.
 
+## Package mode
+
+A Laravel package tested with Orchestra Testbench has no `artisan`, no `config/` directory and a
+`base_path()` that points into a throwaway skeleton under `vendor/`. Playbook v0.7.2 adds a mode for
+it. How to adopt is in [`adopting.md`](adopting.md#adopting-playbook-in-a-testbench-package); this
+is why it is built the way it is.
+
+**The repo is not `base_path()`.** Under `vendor/bin/testbench`, Testbench boots a skeleton in
+`vendor/orchestra/testbench-core/laravel` and sets `base_path()` to it. The package itself is the
+Testbench *working path*. Until v0.7.2 every read and write here went through `base_path()`, so the
+agents, rules and skills landed in `vendor/` and vanished on the next install, and `playbook:check`
+read the same wrong place and could pass while the repo had nothing committed. One helper,
+`Jiannius\Playbook\Support\Repo`, now answers "where is the repo", and every path in `src/` goes
+through it. It returns `base_path()` in an app and Testbench's working path in a package.
+
+**Detection is the CLI, not the library.** Package mode is on only when the `TESTBENCH_CORE`
+constant is defined, which only the `vendor/bin/testbench` binary does. Having `orchestra/testbench`
+installed is not enough: many apps require it in `require-dev`, and under `php artisan`, Pest or
+`post-update-cmd` they stay apps. Boost 2.11 keys its own paths off the same test, so the two always
+agree on where the repo is. The suite runs as an app with Testbench installed, and a test asserts
+that.
+
+**Boost 2.11 does the writing; playbook fixes one binding.** From 2.11.0, Boost writes `boost.json`,
+`.claude/skills/` and `AGENTS.md` to the package root under Testbench. One gap remains:
+`laravel/roster` registers after `laravel/boost` and rebinds a plain `ProjectManager` over Boost's
+Testbench-aware one, so discovery scans the skeleton and finds no package. Run unpatched,
+`boost:update` then drops `"packages"` from `boost.json` and removes the `jiannius-*` skills. The
+provider extends the binding back to Boost's own `TestbenchProjectManager`, only in package mode and
+only when the class exists. It does nothing once Boost fixes the order.
+
+**Older Boost refuses.** Before 2.11, Boost writes `boost.json` and the skills into the skeleton.
+`playbook:check` and `playbook:sync` stop with exit 2 in a package on such a Boost, and also when run
+from outside the package root. playbook's own Boost floor stays at `^2.10.3`, so that apps are not
+held back by a patch release; the floor can rise at the next minor and the refusal can go with it.
+
+**What a package skips.** A package has no config file, so there is no opt-out, and the skip is
+fixed: four agents (`data-backfill`, `data-import`, `data-investigator`, `qa-tester`) and three
+skills (`jiannius-qa-tester`, `jiannius-ui-review`, `jiannius-use-cases`). Each needs a served app
+or a database holding real data. The agents use the existing `agents.except` mechanism and the skills
+use Boost's `skills.exclude`, so `playbook:check` reads the same lists the writers do. Leftovers from
+an earlier install are removed by sync and reported as RETIRED by check. The check now also honours
+`boost.skills.exclude` in an app: an app that excluded a `jiannius-*` skill used to be told it was
+MISSING.
+
+**Playbook does not adopt package mode in its own repo.** Boost discovers dependencies and never the
+root package, so its own guidelines are invisible to it, and a committed `.claude/rules/playbook/`
+here would load the rules twice for a maintainer whose sessions already read them from this checkout. Its own CI
+leaves `check-playbook` off.
+
+**Tests never touch the shared skeleton.** Testbench's skeleton is shared per checkout, and a
+command run from a foreign working path re-points its `vendor` symlink. The end-to-end test runs
+`vendor/bin/testbench` in a private copy of the skeleton, and asserts that the shared one gained no
+file and kept its `vendor` link.
+
 ## The enforcement ladder
 
 Why the design is shaped this way. Every rule sits on a rung, and picking the rung matters more
