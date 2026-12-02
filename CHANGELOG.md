@@ -18,17 +18,20 @@ Upgrading across several minors? Do each minor's **Upgrading** steps in order, o
 - `resources/team-rules.md`: the team rules with no stack in them (coordinator limits, branches and
   pull requests, the run gate, test what changed, the self-check, universal rules, what to escalate),
   for a repo that cannot run playbook, such as one on an older framework version or on another stack
-  entirely. The repo imports it from the local checkout with one line in its gitignored
-  `CLAUDE.local.md`, so it cannot drift; the file's header gives the exact line. The path
-  `resources/team-rules.md` is a public contract. Nothing
-  syncs, installs or checks the file; `tests/Feature/TeamRulesTest.php` keeps it in step with the
-  coordinator rule, the self-check rule and the run gate.
+  entirely. The repo imports it from the local playbook checkout with one line in its gitignored
+  `CLAUDE.local.md` (the file's header gives the exact line), so there is no copy to drift. The path
+  `resources/team-rules.md` is a public contract. Nothing syncs, installs or checks the file;
+  `tests/Feature/TeamRulesTest.php` keeps it in step with the coordinator rule, the self-check rule
+  and the run gate.
 
 ### Upgrading
 
 - Apps on playbook have nothing to do, and must not import the file: they already get these rules.
 - A repo without playbook adds the one `@` line to its `CLAUDE.local.md` (gitignored) and restarts
   Claude Code.
+- Keep the playbook checkout on `main` and pulled: importing repos read it live. Where the checkout
+  is missing (a cloud or CI session, for example) the import is skipped silently, so those sessions
+  get no team rules.
 
 ## v0.7.2 — 2026-12-02
 

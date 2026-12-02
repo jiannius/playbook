@@ -21,7 +21,7 @@ format and adds only the enforcement Boost lacks. See
 | **Task agents** | Eleven Claude Code subagents and the rule that routes work to them, written into .claude/agents/playbook/ and .claude/rules/playbook/ by boost:update |
 | **Run gate** | Before a pull request is installed or run on a machine, `pr-reviewer` reads the files that run on install and build and ends with `Run gate: clear at <sha>`; `qa-tester`, the QA skill and the self-check rule wait for it |
 | **Coordinator rule** | For a repo session that has a coordinator session: whom it reports to, what a coordinator message can and cannot do, and who merges what. Inert without a coordinator; written to .claude/rules/playbook/coordinator.md |
-| **Team rules file** | `resources/team-rules.md`: the same team rules with no stack in them, for a repo that cannot run playbook. It imports the file with one line in its gitignored `CLAUDE.local.md`; a repo on playbook must not |
+| **Team rules file** | `resources/team-rules.md`: the same team rules with no stack in them, for a repo that cannot run playbook. A repo that cannot run playbook imports it with one line in its gitignored `CLAUDE.local.md`; a repo on playbook must not |
 | **Session wrap-up** | Closing a session cleanly: what Claude Code's exit leaves behind — leftover files, switched settings, unsettled git, the handoff |
 | **`playbook:check`** | The CI gate. Fails when a repo's agent files are stale, when its installed skills or task agents have drifted, and when they are gitignored so a clone would never see them |
 | **Reusable CI** | `uses: jiannius/playbook/.github/workflows/…@v0` |
