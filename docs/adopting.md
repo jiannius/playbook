@@ -402,16 +402,26 @@ ignore only the per-person files under `.claude/`, and commit `boost.json`.
 
 ```bash
 vendor/bin/testbench boost:update
-vendor/bin/testbench playbook:check     # expect: exit 0
 ```
 
 Always `vendor/bin/testbench`, always from the package root, never the skeleton's own `artisan`.
 Run from anywhere else, both playbook commands stop with exit 2 and write nothing, because Boost
 writes `AGENTS.md` relative to the directory you ran it from.
 
-Make the same move as step 4 for an app: if the package has a `CLAUDE.md`, move its constitution
-below the managed block in `AGENTS.md` and reduce `CLAUDE.md` to the single line `@AGENTS.md`.
-Then commit `boost.json`, `AGENTS.md`, `CLAUDE.md`, `.claude/skills/`, `.claude/agents/` and
+If the package has a `CLAUDE.md`, make the same one-time move as [step 4 for an app](#4-render-and-commit), now that
+`AGENTS.md` exists. `playbook:check` exits 2 until it is done.
+
+1. Move the constitution from `CLAUDE.md` to below the managed block in `AGENTS.md`.
+2. Replace the whole of `CLAUDE.md` with the single line `@AGENTS.md`.
+
+Then render again and check:
+
+```bash
+vendor/bin/testbench boost:update
+vendor/bin/testbench playbook:check     # expect: exit 0
+```
+
+Commit `boost.json`, `AGENTS.md`, `CLAUDE.md`, `.claude/skills/`, `.claude/agents/` and
 `.claude/rules/`.
 
 Restart Claude Code in the package once after `boost:update`, as an app's sessions do: new skills
