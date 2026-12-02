@@ -63,7 +63,8 @@ already in context from the guidelines block.
    - If the PR touches the UI — views, Livewire components, CSS or JS — run **`qa-tester`** on it
      too, and fix what it reports. When its report ends `UI changes: yes`, you'll be asked once
      whether to start a UI review (`jiannius-ui-review`, Claude Code only): say yes to look at the
-     before/after screenshots on a private page and comment on them.
+     before/after screenshots on a private page and comment on them. With a coordinator running, the
+     coordinator decides instead of asking you.
    - **Wait for CI to go green** on the PR head: `gh pr checks <n> --watch`. If a check is red,
      fix it, push, and wait again. Don't write the `Self-check` record while any check is pending
      or red.

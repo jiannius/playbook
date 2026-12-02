@@ -17,16 +17,25 @@ Upgrading across several minors? Do each minor's **Upgrading** steps in order, o
 
 - The UI review page has three buttons: **Done with feedback (round N)**, **Approve** and **Skip
   review**. Each sends a fixed command (`ui-review:done round=N`, `ui-review:approve round=N`,
-  `ui-review:skip`) to the session with `sendToClaude`, and works only while the page reports that a
-  session can receive it. Otherwise the page says why and tells the person to say it in the session.
-  A comment whose whole text is exactly one of those commands, for the current round, counts as the
-  person's own instruction; any other text that looks like a command is feedback. The page now
-  declares `{"comments": {}}`, so the viewer is asked to consent at the first write.
+  `ui-review:skip round=N`) to the session with `sendToClaude`, and works only while the page
+  reports that a session can receive it. Otherwise the page says why and tells the person to say it
+  in the session. After a send the buttons stay disabled. The page now declares
+  `{"comments": {}}`, so the viewer is asked to consent at the first write.
+- The review keeps the page's watch on while it waits for the person, because the buttons reach the
+  session only through it, and stops it when the review closes. A comment that wakes the session
+  counts as a command only if it is the first comment of a thread sent to Claude, anchored on the
+  page header, written by the person who owns the review, whose whole text is a command for the
+  current round, in an unresolved thread, judged by the attribution row `ArtifactComments` prints (the
+  owner, posted by the artifact, sent to Claude). The platform has already posted an automatic reply
+  in that thread, so the session acts, resolves the thread and posts no second reply, and the page
+  header says that automatic reply is not the review result. Any other comment, including a plain comment that reads like a command, is feedback: no
+  reply, no resolve, no action, read at the next round and never passed to `pr-fixer`.
 - A coordinator triages UI reviews. A session whose QA report ends `UI changes: yes` sends the
   report to the coordinator instead of asking the person. On "review" the session publishes round 1
   at once and the person acts through the page buttons; on "no review" it carries on. With no
   coordinator it asks the person as before. A coordinator may start a review, but never press Done,
-  Approve or Skip.
+  Approve or Skip. While a review is open on a PR, only the session running it, and the
+  `pr-fixer` it starts, commits to that PR's branch.
 
 ### Changed
 
