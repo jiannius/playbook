@@ -648,6 +648,8 @@ adopted package's `post-update-cmd` runs `boost:update`, so the files are re-ren
 `playbook:check` looks at them and the check alone passes whatever was committed. The `check-playbook`
 step therefore also fails when `git status` shows a difference in `boost.json`, `AGENTS.md`, `CLAUDE.md`
 or `.claude/` afterwards. `composer.lock`, which `composer update` rewrites, is not in that list.
+Boost writes the running PHP version into `AGENTS.md`, so a package that calls the workflow once per
+PHP version sets `check-playbook-php` to the version it renders with, and the step runs on that call only.
 
 **Playbook does not adopt package mode in its own repo.** Boost discovers dependencies and never the
 root package, so its own guidelines are invisible to it, and a committed `.claude/rules/playbook/`

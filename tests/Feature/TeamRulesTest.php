@@ -33,6 +33,13 @@ it('says who imports it, and that repos on playbook must not', function () {
         ->toContain('A repo that is on playbook must not import it');
 });
 
+it('says how the import reaches a worktree', function () {
+    expect(teamRulesText())
+        ->toContain('`.worktreeinclude`')
+        ->toContain('`.git/info/exclude`')
+        ->toContain('`git worktree add`');
+});
+
 it('is not picked up by the sync, which reads only the claude and boost folders', function () {
     expect(array_keys(AgentCatalog::rules()))->not->toContain('team-rules.md');
     expect(glob(dirname(__DIR__, 2).'/resources/*.md'))->toBe([teamRulesPath()]);
