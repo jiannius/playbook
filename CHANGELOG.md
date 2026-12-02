@@ -11,6 +11,54 @@ allow `0.6.0`. A minor release means raising the constraint. A patch release arr
 
 Upgrading across several minors? Do each minor's **Upgrading** steps in order, oldest first.
 
+## v0.7.1 — Unreleased
+
+### Added
+
+- The UI review page has three buttons: **Done with feedback (round N)**, **Approve** and **Skip
+  review**. Each sends a fixed command (`ui-review:done round=N`, `ui-review:approve round=N`,
+  `ui-review:skip round=N`) to the session with `sendToClaude`, and works only while the page
+  reports that a session can receive it. Otherwise the page says why and tells the person to say it
+  in the session. After a send the buttons stay disabled. The page now declares
+  `{"comments": {}}`, so the viewer is asked to consent at the first write.
+- The review keeps the page's watch on while it waits for the person, because the buttons reach the
+  session only through it, and stops it when the review closes. A comment that wakes the session
+  counts as a command only if it passes five checks: it is the first comment of a thread sent to
+  Claude, anchored on the page header, written by the person who owns the review (judged by the
+  attribution row `ArtifactComments` prints: the owner, posted by the artifact, sent to Claude),
+  whose whole text is a command for the current round, in an unresolved thread, and the review is
+  open and not closing (no round under way, and no Approve or Skip acted on yet). The platform has
+  already posted an automatic reply in that thread, so the session acts, resolves the thread and
+  posts no second reply, and the page header says that automatic reply is not the review result. A
+  command that fails any check is not acted on and not resolved, gets no reply in the thread, and
+  the session tells the person one line saying what arrived and why it was not acted on. Unresolved
+  command threads are listed again at the start of every round and when a session continues. Any
+  other comment is feedback: no reply, no resolve, no action, read at the next round and never
+  passed to `pr-fixer`. A page-header thread that is not a command is page-level feedback for the
+  round.
+- A coordinator triages UI reviews. A session whose QA report ends `UI changes: yes` sends the
+  report to the coordinator instead of asking the person. On "review" the session publishes round 1
+  at once and the person acts through the page buttons; on "no review" it carries on. With no
+  coordinator it asks the person as before. A coordinator may start a review, but never press Done,
+  Approve or Skip. While a review is open on a PR, only the session running it, and the
+  `pr-fixer` it starts, commits to that PR's branch.
+
+### Changed
+
+- Closing a UI review republishes the page as a short "Review closed" summary, with its screenshot
+  files removed and its capabilities cleared, instead of deleting it. The PR's status comment still
+  becomes the closed summary, and the local screenshot folder is still deleted. The skill no longer
+  has an artifact delete step, which always needed the person's confirmation: the person can delete
+  a closed page whenever they like.
+
+### Upgrading
+
+1. Run `composer update jiannius/playbook` (`^0.7` picks it up).
+2. Run `php artisan boost:update`, then `php artisan playbook:check`, and expect exit 0. The
+   `jiannius-ui-review` skill is written to `.claude/skills/` by `boost:update`, with the rules.
+3. Commit `.claude/rules/`, `.claude/skills/` and `.claude/agents/`.
+4. Restart Claude Code once.
+
 ## v0.7.0 — 2026-12-02
 
 This is a minor release: a `^0.6` constraint does not pick it up, so raise it (see **Upgrading**).

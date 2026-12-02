@@ -340,7 +340,13 @@ Verified on Claude Code 2.1.306 with artifact runtime contract 0.2.88, in a dry 
 - Comment pins survive a republish that appends a round and collapses the previous one.
 - A thread's anchor starts with the figure's id.
 - The status comment edits in place with `gh api -X PATCH`.
-- A publish arms automatic comment replies, which run in the background without the skill's rules; one called a screenshot "approved". So the skill stops the watch after every publish and reads comments only when the person says they are done.
+- A publish arms automatic comment replies, which run in the background without the skill's rules;
+  one called a screenshot "approved". The page's buttons reach the session only through that watch,
+  so the skill keeps it on while the review waits for the person and stops it when the review
+  closes. A comment that wakes the session arrives after an automatic reply is already in the
+  thread, and is acted on only if it is a command that passes the skill's checks (the session then
+  resolves the thread and posts no second reply); any other comment is feedback, read at the next
+  round.
 
 **The QA-composer question is closed.** The worry was that a QA person without `composer install`
 would never see a skill shipped in `vendor/`. `SkillWriter::writeNonCustomSkill()` copies the skill
@@ -577,7 +583,7 @@ project rather than as a clash.
 
 **The routing rule is Claude-only.** `.claude/rules/playbook/task-agents.md` is the table of which
 agent takes which task. There is no `AGENTS.md` version and no agent set for other tools; see the
-exception recorded under "Settled". It also carries one paragraph for after a QA report: when the report ends with `UI changes: yes — N after screenshots in <dir>, manifest <file> (M new screens)`, the main session asks once, "This involves UI changes — review it?", before starting `jiannius-ui-review`. That lives in the rule, not the skill, because the rule is always loaded and the skill is not.
+exception recorded under "Settled". It also carries one paragraph for after a QA report: when the report ends with `UI changes: yes — N after screenshots in <dir>, manifest <file> (M new screens)`, the main session asks once, "This involves UI changes — review it?", before starting `jiannius-ui-review`; with a coordinator running, the coordinator decides instead and the person is not asked. That lives in the rule, not the skill, because the rule is always loaded and the skill is not.
 
 **The self-check rule is Claude-only too.** `.claude/rules/playbook/self-check.md` is the short form of `jiannius-dev` step 8: every pull request gets `pr-reviewer`, `qa-tester` when it touches the UI, green CI and a `## Self-check` section in its description before anyone is told it is ready. It is a rule rather than only a skill because the rule is always loaded and the skill is not, and a skill that does not load is how the self-check got skipped. Task agents report back instead of running it. There is no CI check for it yet; this is the rule alone, to see how it goes.
 
