@@ -12,6 +12,14 @@ name: jiannius package ci
 # matrix defaults to ONE leg. Opt into ["lowest","highest"] on a package where
 # the lower bound genuinely matters — it doubles the spend for that repo.
 # See laravel-ci.yml for the full cost notes.
+#
+# PLAYBOOK IN A PACKAGE: set check-playbook once the package has adopted playbook (docs/adopting.md,
+# "Adopting playbook in a Testbench package"). It runs playbook:check as one more step of the
+# highest leg, so it costs no extra billed minute. This job runs `composer update`, so a new playbook
+# release can turn an adopted package's next run STALE until someone runs
+# `vendor/bin/testbench boost:update` and commits the result. A `post-update-cmd` script in the
+# package's composer.json does that on every local `composer update`, so the commit is usually
+# already there.
 
 on:
   workflow_call:
@@ -26,6 +34,12 @@ on:
           each extra leg is another whole billed minute on every run.
         type: string
         default: '["highest"]'
+      check-playbook:
+        description: >-
+          Run playbook:check through Testbench. Off by default; turn it on once the package has
+          adopted playbook (docs/adopting.md, "Adopting playbook in a Testbench package").
+        type: boolean
+        default: false
 
 concurrency:
   group: jiannius-package-${{ github.workflow }}-${{ github.ref }}
@@ -79,3 +93,9 @@ jobs:
 
       - name: Tests
         run: vendor/bin/pest
+
+      # Highest leg only: the lowest resolves the oldest Boost the range allows, which may predate
+      # the Boost 2.11 that package mode needs, and playbook:check correctly refuses there.
+      - name: Guidelines are current
+        if: inputs.check-playbook && matrix.dependencies == 'highest'
+        run: vendor/bin/testbench playbook:check
