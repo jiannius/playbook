@@ -8,6 +8,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Collection;
 use Jiannius\Playbook\Agents\AgentCatalog;
 use Jiannius\Playbook\Agents\ManagedDirectory;
+use Jiannius\Playbook\Support\Repo;
 use Laravel\Boost\Contracts\SupportsGuidelines;
 use Laravel\Boost\Contracts\SupportsSkills;
 use Laravel\Boost\Install\Agents\Agent;
@@ -41,16 +42,23 @@ class CheckCommand extends Command
 
     public function handle(Config $config, AgentsDetector $detector): int
     {
+        if (($problem = Repo::packageProblem()) !== null) {
+            $this->components->error($problem);
+
+            return self::BROKEN;
+        }
+
         if (! $config->isValid()) {
-            $this->components->error('Boost is not set up here. Run [php artisan boost:install] first.');
+            $this->components->error('Boost is not set up here. Run ['.Repo::command('boost:install').'] first.');
 
             return self::BROKEN;
         }
 
         if (! in_array(self::PACKAGE, $config->getPackages(), true)) {
             $this->components->error(sprintf(
-                '%s is installed but not enabled in boost.json. Add it to "packages", or run [php artisan boost:update --discover].',
-                self::PACKAGE
+                '%s is installed but not enabled in boost.json. Add it to "packages", or run [%s].',
+                self::PACKAGE,
+                Repo::command('boost:update --discover')
             ));
 
             return self::BROKEN;
@@ -76,7 +84,7 @@ class CheckCommand extends Command
         $agents = $this->guidelineAgents($config, $detector);
 
         if ($agents->isEmpty()) {
-            $this->components->error('No agents in boost.json support guidelines. Run [php artisan boost:install].');
+            $this->components->error('No agents in boost.json support guidelines. Run ['.Repo::command('boost:install').'].');
 
             return self::BROKEN;
         }
@@ -149,7 +157,7 @@ class CheckCommand extends Command
             $this->components->bulletList($taskAgents['stale']);
         }
 
-        $this->components->bulletList(['Fix: run [php artisan boost:update] and commit the result, including .claude/agents/ and .claude/rules/.']);
+        $this->components->bulletList(['Fix: run ['.Repo::command('boost:update').'] and commit the result, including .claude/agents/ and .claude/rules/.']);
 
         return self::STALE;
     }
@@ -190,7 +198,7 @@ class CheckCommand extends Command
             return [
                 'broken' => [
                     'boost.json has no "skills" list, so [boost:update] installs no skills at all — and still reports success.',
-                    'Fix: run [php artisan boost:install] and tick Agent Skills, or add the skill names to "skills" in boost.json.',
+                    'Fix: run ['.Repo::command('boost:install').'] and tick Agent Skills, or add the skill names to "skills" in boost.json.',
                 ],
                 'stale' => [],
             ];
@@ -201,7 +209,7 @@ class CheckCommand extends Command
 
         foreach ($agents as $agent) {
             foreach ($shipped as $name => $source) {
-                $target = base_path($agent->skillsPath().DIRECTORY_SEPARATOR.$name.DIRECTORY_SEPARATOR.'SKILL.md');
+                $target = Repo::path($agent->skillsPath().DIRECTORY_SEPARATOR.$name.DIRECTORY_SEPARATOR.'SKILL.md');
                 $label = $agent->displayName().' <fg=gray>'.$this->relativePath($target).'</>';
                 $shown = $this->relativePath($target);
 
@@ -229,7 +237,7 @@ class CheckCommand extends Command
 
                 if ($this->isUnreachableByClone($target)) {
                     $broken[] = sprintf('%s is gitignored and untracked — Boost writes it, git discards it, and a teammate who clones this repo gets nothing.', $shown);
-                    $broken[] = 'Fix: stop ignoring '.$this->relativePath(base_path($agent->skillsPath())).' — ignore only the per-person files under it — then commit the skills.';
+                    $broken[] = 'Fix: stop ignoring '.$this->relativePath(Repo::path($agent->skillsPath())).' — ignore only the per-person files under it — then commit the skills.';
                     $this->components->twoColumnDetail($label, '<fg=red>IGNORED</>');
 
                     continue;
@@ -285,7 +293,7 @@ class CheckCommand extends Command
 
             foreach (array_keys($sets) as $dir) {
                 // A symlinked managed directory is something to report, not "nothing installed".
-                $present += ManagedDirectory::refusal(base_path($dir)) !== null ? 1 : count($this->managedFiles($dir));
+                $present += ManagedDirectory::refusal(Repo::path($dir)) !== null ? 1 : count($this->managedFiles($dir));
             }
 
             if ($present === 0) {
@@ -300,7 +308,7 @@ class CheckCommand extends Command
 
             // Never follow a symlinked managed directory. Sync leaves it alone too, so
             // boost:update will not fix this: the person has to replace the link.
-            $refusal = ManagedDirectory::refusal(base_path($dir));
+            $refusal = ManagedDirectory::refusal(Repo::path($dir));
 
             if ($refusal !== null) {
                 $stale[] = sprintf(
@@ -314,7 +322,7 @@ class CheckCommand extends Command
             }
 
             foreach ($set['expected'] as $name => $source) {
-                $target = base_path($dir.DIRECTORY_SEPARATOR.$name);
+                $target = Repo::path($dir.DIRECTORY_SEPARATOR.$name);
                 $shown = $dir.'/'.$name;
                 $label = $set['label'].' <fg=gray>'.$shown.'</>';
 
@@ -416,7 +424,7 @@ class CheckCommand extends Command
      */
     protected function managedFiles(string $dir): array
     {
-        $path = base_path($dir);
+        $path = Repo::path($dir);
 
         if (! is_dir($path)) {
             return [];
@@ -446,7 +454,8 @@ class CheckCommand extends Command
             }
         }
 
-        return $skills;
+        // Boost installs none of the skills the repo excludes, so the check must not demand them.
+        return array_diff_key($skills, array_flip(Repo::excludedSkills()));
     }
 
     /**
@@ -472,7 +481,7 @@ class CheckCommand extends Command
      */
     protected function isUnreachableByClone(string $path): bool
     {
-        if (! file_exists(base_path('.git'))) {
+        if (! file_exists(Repo::path('.git'))) {
             return false;
         }
 
@@ -488,7 +497,7 @@ class CheckCommand extends Command
      */
     protected function git(array $args): int
     {
-        $command = 'git -C '.escapeshellarg(base_path()).' '
+        $command = 'git -C '.escapeshellarg(Repo::path()).' '
             .implode(' ', array_map('escapeshellarg', $args)).' 2>&1';
 
         $code = 0;
@@ -549,7 +558,7 @@ class CheckCommand extends Command
     protected function claudeLoadProblems(Collection $agents): array
     {
         $claude = $agents->first(fn (Agent $agent): bool => $agent->name() === 'claude_code');
-        $claudeMd = base_path('CLAUDE.md');
+        $claudeMd = Repo::path('CLAUDE.md');
 
         if ($claude === null || $this->resolvePath($claude->guidelinesPath()) === $claudeMd || ! is_file($claudeMd)) {
             return [];
@@ -603,8 +612,9 @@ class CheckCommand extends Command
     /**
      * Boost's agents return a path relative to the project root (plain 'CLAUDE.md'), and its
      * writer relies on the process CWD being that root — true for `php artisan`, not
-     * guaranteed when CI invokes from elsewhere. Anchor to base_path() so the check reads
-     * the same file the writer wrote.
+     * guaranteed when CI invokes from elsewhere. Anchor to the repo root (Repo::path(): the
+     * app's base path, or a package's Testbench working path) so the check reads the same
+     * file the writer wrote.
      */
     protected function resolvePath(string $path): string
     {
@@ -612,12 +622,12 @@ class CheckCommand extends Command
             return $path;
         }
 
-        return base_path($path);
+        return Repo::path($path);
     }
 
     protected function relativePath(string $path): string
     {
-        $base = base_path().DIRECTORY_SEPARATOR;
+        $base = Repo::path().DIRECTORY_SEPARATOR;
 
         return str_starts_with($path, $base) ? substr($path, strlen($base)) : $path;
     }

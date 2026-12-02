@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Jiannius\Playbook\Agents;
 
 use FilesystemIterator;
+use Jiannius\Playbook\Support\Repo;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use Symfony\Component\Yaml\Exception\ParseException;
@@ -33,11 +34,16 @@ final class AgentCatalog
     }
 
     /**
+     * What the repo opted out of, plus the app-only agents when the repo is a package.
+     *
      * @return list<string>
      */
     public static function except(): array
     {
-        return array_values(array_map('strval', (array) config('playbook.agents.except', [])));
+        return array_values(array_unique([
+            ...self::configuredExcept(),
+            ...(Repo::isPackage() ? Repo::APP_ONLY_AGENTS : []),
+        ]));
     }
 
     /**
@@ -91,7 +97,15 @@ final class AgentCatalog
      */
     public static function unknownExclusions(): array
     {
-        return array_values(array_diff(self::except(), array_keys(self::shipped())));
+        return array_values(array_diff(self::configuredExcept(), array_keys(self::shipped())));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function configuredExcept(): array
+    {
+        return array_values(array_map('strval', (array) config('playbook.agents.except', [])));
     }
 
     /**
@@ -101,13 +115,13 @@ final class AgentCatalog
      */
     public static function projectAgentFiles(): array
     {
-        $root = base_path('.claude/agents');
+        $root = Repo::path('.claude/agents');
 
         if (! is_dir($root)) {
             return [];
         }
 
-        $managed = base_path(self::AGENTS_DIR).DIRECTORY_SEPARATOR;
+        $managed = Repo::path(self::AGENTS_DIR).DIRECTORY_SEPARATOR;
         $files = [];
 
         $iterator = new RecursiveIteratorIterator(

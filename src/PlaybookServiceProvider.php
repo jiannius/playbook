@@ -8,6 +8,9 @@ use Illuminate\Support\ServiceProvider;
 use Jiannius\Playbook\Agents\SyncAfterBoost;
 use Jiannius\Playbook\Console\CheckCommand;
 use Jiannius\Playbook\Console\SyncCommand;
+use Jiannius\Playbook\Support\Repo;
+use Laravel\Boost\Support\TestbenchProjectManager;
+use Laravel\Roster\ProjectManager;
 
 class PlaybookServiceProvider extends ServiceProvider
 {
@@ -30,6 +33,28 @@ class PlaybookServiceProvider extends ServiceProvider
         }
 
         $this->mergeConfigFrom(dirname(__DIR__).'/config/playbook.php', 'playbook');
+
+        if (Repo::isPackage()) {
+            $this->registerPackageMode();
+        }
+    }
+
+    /**
+     * Under `vendor/bin/testbench`: see docs/playbook-install.md, under "Package mode".
+     */
+    private function registerPackageMode(): void
+    {
+        // Boost 2.11 binds a Testbench-aware ProjectManager, but laravel/roster registers after
+        // laravel/boost and rebinds the plain one, so discovery scans Testbench's skeleton and
+        // finds no package: boost:update then drops "packages" from boost.json and installs no
+        // jiannius skills. An extender survives the later rebind, and is a no-op once Boost fixes
+        // the order. On older Boost the gate in Repo::packageProblem() refuses before any write.
+        $this->app->extend(ProjectManager::class, fn (ProjectManager $manager): ProjectManager => Repo::boostSupportsPackages() && ! $manager instanceof TestbenchProjectManager
+            ? new TestbenchProjectManager
+            : $manager);
+
+        // A union, so it holds whichever of Boost and playbook registers first.
+        config()->set('boost.skills.exclude', Repo::excludedSkills());
     }
 
     /**
