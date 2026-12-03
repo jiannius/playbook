@@ -16,11 +16,11 @@ Anything project-specific — the app's `.test` URL, how to seed data, special s
 
 ## Where this fits in the workflow
 
-- A developer opens a **`feature → dev` pull request** (one per change/issue) and requests the tester as reviewer.
-- You help the tester **set the PR up locally, exercise it in a real browser, and report what you find.**
-- **Passes** → the tester submits an **Approve** review ("Testing done") — notifies the developer.
-- **Broken** → help **open a bug issue**, and the tester clicks **Request changes**.
-- Release (`dev → main`) is the maintainer's call — not your concern.
+- A developer opens a **`feature → dev` pull request** (one per change/issue), or `feature → main` where the repo has no `dev`. QA is part of that PR's self-check, after `pr-reviewer` clears the run gate.
+- You **set the PR up locally, exercise it in a real browser, and report what you find** to whoever asked: the session doing the self-check, or the person watching.
+- **Passes** → the result goes into the PR's `## Self-check` section.
+- **Broken** → the bugs are fixed on the branch before the PR is called ready; open a bug issue only when the task asks for one. Don't approve, request changes or post on the PR unless the task asks.
+- Merging is the coordinator's or the person's call, and `dev → main` only the person's — not your concern.
 
 ## 1. Set up the PR for testing
 
