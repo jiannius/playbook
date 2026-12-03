@@ -11,6 +11,51 @@ allow `0.6.0`. A minor release means raising the constraint. A patch release arr
 
 Upgrading across several minors? Do each minor's **Upgrading** steps in order, oldest first.
 
+## v0.7.5 — Unreleased
+
+### Added
+
+- **A narrow exception to "production is off-limits": a local copy of production data.** The
+  guidelines allow one only when the person's task says the issue needs real data, and only for
+  `data-investigator`, `data-backfill` (dry run) and `debugger`. Read first, write only what the task
+  needs, mail to the log (`MAIL_MAILER=log`), no queue worker or scheduler, no third-party calls
+  (WhatsApp, e-invoicing, payment gateways, accounting sync, webhooks) unless the task allows one, and
+  nothing from it in issues, PRs, commits or screenshots. The three agents point at it and say in
+  their report that they used a copy. Never in QA or UI review.
+- **Every app keeps `database/seeders/DemoSeeder.php`** (a section in `jiannius-dev`): made-up data
+  from factories and Faker, covering each status, an empty and a full list, a long name, more than one
+  organization and a user for each role, and refusing to run unless the environment is `local` or
+  `testing`. A PR that adds a model, a status or a screen extends it, and `pr-reviewer` checks for
+  that in apps. Packages have no app database and are exempt.
+
+### Changed
+
+- **QA runs in its own git worktree**, named after the task (`pr-123`), instead of in the main
+  checkout. It has its own `<app>_fake_<task>` database, filled by `migrate:fresh` and the
+  `DemoSeeder`, and its own `<app>-<task>.test` Herd site, and it removes all three at the end, also
+  after a failure. The tester's checkout, branch, `.env`, database and Herd site are not touched.
+  `qa-tester` and the QA skill may now run `herd link` and `herd secure` for that one site; they still
+  never link, unlink, secure or unsecure the main checkout's site, and they check right after linking
+  that Herd's Boost integration did not rewrite `.claude/`, `AGENTS.md` or `boost.json`. A local app
+  the PR calls gets the same treatment. Where the repo has no `DemoSeeder` yet, QA seeds by hand with
+  factories and says so.
+- **UI review screenshots come only from demo data.** They are saved in the checkout the run was
+  started in, because the worktree is removed at the end. A "before" run now builds its own database
+  at the merge base with `migrate:fresh` and the `DemoSeeder`, replacing "do not run migrations here".
+- Where the guidelines told agents to stop if the connection "is production", they now say a
+  production server: a local database that holds a copy is not one.
+- `resources/team-rules.md` is unchanged and stays stricter: a repo without playbook has none of the
+  agents the exception names.
+
+### Upgrading
+
+- Run `composer update jiannius/playbook`, then `php artisan boost:update`, then restart Claude Code.
+  No constraint bump is needed: everything here is synced content.
+- Add `database/seeders/DemoSeeder.php` to each app, with the `local` / `testing` guard from the
+  `jiannius-dev` skill. The app skeleton will ship an empty one. Until an app has one, QA seeds by hand.
+- The organisation-level instructions carry a short copy of the production rule. Add the exception's
+  sentence there too; that file is outside this repo.
+
 ## v0.7.4 — 2026-12-02
 
 ### Added
