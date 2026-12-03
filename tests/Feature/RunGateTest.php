@@ -56,7 +56,7 @@ it('has qa-tester stop without a clear gate for the current head', function () {
         ->toContain('is not the gate');
 
     // The precondition comes before the setup step that installs anything.
-    expect(strpos($tester, 'Run gate: clear at'))->toBeLessThan(strpos($tester, 'Get the branch running locally'));
+    expect(strpos($tester, 'Run gate: clear at'))->toBeLessThan(strpos($tester, 'Get the branch running in its own git worktree'));
 });
 
 it('has the QA skill gate the install, and keep to the local .env', function () {
@@ -72,7 +72,7 @@ it('has the QA skill gate the install, and keep to the local .env', function () 
         ->toContain('`APP_ENV` is `local`')
         ->toContain('Never print `.env`');
 
-    expect(strpos($skill, '**Installing is running.**'))->toBeLessThan(strpos($skill, "gh pr checkout <PR-NUMBER>\ncomposer install"));
+    expect(strpos($skill, '**Installing is running.**'))->toBeLessThan(strpos($skill, 'git worktree add --detach'));
 });
 
 it('has the self-check rule wait for a clear gate before anything runs the PR', function () {

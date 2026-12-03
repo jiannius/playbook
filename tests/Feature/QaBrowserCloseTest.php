@@ -74,7 +74,7 @@ it('has the agent and the skill both close the browser as the last browser call'
 
 it('closes the browser after a before-only run too', function () {
     expect(qaBrowserText('resources/boost/skills/jiannius-qa-tester/SKILL.md'))
-        ->toContain('ends with section 6\'s last step: close the browser');
+        ->toContain('closes the browser, then cleans up, as section 6 says');
 
     expect(qaBrowserText('resources/claude/agents/qa-tester.md'))
         ->toContain('do section 7\'s *Before shots* and nothing else, then close the browser');

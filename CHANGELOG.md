@@ -11,6 +11,71 @@ allow `0.6.0`. A minor release means raising the constraint. A patch release arr
 
 Upgrading across several minors? Do each minor's **Upgrading** steps in order, oldest first.
 
+## v0.7.5 — 2026-12-03
+
+### Added
+
+- **A narrow exception to "production is off-limits": a local copy of production data.** The
+  guidelines allow one only when the person's task says the issue needs real data, and only for
+  `data-investigator`, `data-backfill` (dry run) and `debugger`. Read first, write only what the task
+  needs, mail to the log (`MAIL_MAILER=log`), no queue worker or scheduler and `QUEUE_CONNECTION=null`, no third-party calls
+  (WhatsApp, e-invoicing, payment gateways, accounting sync, webhooks) unless the task allows one, and
+  nothing from it in issues, PRs, commits or screenshots. It must be a copy the person already put on
+  the machine, never fetched, dumped or restored from a production server, and its stored credentials
+  and integration settings are never printed or used. The three agents point at it and say in their
+  report that they used a copy. Never in QA or UI review.
+- **Every app keeps `database/seeders/DemoSeeder.php`** (a section in `jiannius-dev`): made-up data
+  from factories and Faker, covering each status, an empty and a full list, a long name, more than one
+  organization and a user for each role, and refusing to run unless the environment is `local` or
+  `testing`. A PR that adds a model, a status or a screen extends it, and `pr-reviewer` checks for
+  that in apps. Packages have no app database and are exempt.
+
+### Changed
+
+- **QA runs in its own git worktree**, named after the task (`pr-123`), instead of in the main
+  checkout. It has its own `<app>_fake_<task>` database, filled by `migrate:fresh` and the
+  `DemoSeeder`, and its own `<app>-<task>.test` Herd site, and it removes all three at the end, also
+  after a failure. The tester's checkout, branch, `.env`, database and Herd site are not touched.
+  `qa-tester` and the QA skill may now run `herd link` and `herd secure` for that one site; they still
+  never link, unlink, secure or unsecure the main checkout's site, and they check right after linking
+  that Herd's Boost integration did not rewrite `.claude/`, `AGENTS.md` or `boost.json`. A local app
+  the PR calls gets the same treatment. Where the repo has no `DemoSeeder` yet, QA seeds by hand with
+  factories and says so.
+- **UI review screenshots come only from demo data.** They are saved in the checkout the run was
+  started in, because the worktree is removed at the end. A "before" run now builds its own database
+  at the merge base with `migrate:fresh` and the `DemoSeeder`, replacing "do not run migrations here".
+- Where the guidelines told agents to stop if the connection "is production", they now say to stop
+  unless the database host is this machine or the staging the person named. `debugger` gets the same
+  check.
+- The QA worktree uses `npm ci`, forces `MAIL_MAILER=log`, `QUEUE_CONNECTION=sync`, its own cache and
+  Redis prefixes and `FILESYSTEM_DISK=local` in its own `.env` copy, and is cleared with
+  `git checkout -- .` and `git clean -fd` inside the throwaway worktree before `git worktree remove`
+  (`--force` stays banned).
+- The connection check counts a SQLite file on this machine as this machine, and a tunnel or proxy to
+  a remote database as not. The worktree clean-up confirms the path is the throwaway worktree before
+  it clears or removes anything, and reports what `git status` showed. QA blanks every third-party
+  key; a job that fails on a blank key is an environment gap, not a PR bug.
+- Notes from the first real QA run on a worktree: the worktree sits outside the main checkout's tracked
+  tree (a session's worktree guard may refuse `.claude/worktrees/`); multi-line `.env` values are
+  dropped whole and the file is checked to still parse; the engine comes from `DB_CONNECTION`; the
+  fake database is checked empty through `information_schema`; a called app gets a new API token
+  minted in its own fake database; https is decided by whether the app redirects; and the browser
+  closes before the clean-up, so a late Vite cache cannot block `git worktree remove`. The same setup
+  applies when the skill runs in the main session.
+- `resources/team-rules.md` is unchanged and stays stricter: a repo without playbook has none of the
+  agents the exception names.
+
+### Upgrading
+
+- Run `composer update jiannius/playbook`, then `php artisan boost:update`, then restart Claude Code.
+  No constraint bump is needed: everything here is synced content.
+- Add `database/seeders/DemoSeeder.php` to each app, with the `local` / `testing` guard from the
+  `jiannius-dev` skill. The app skeleton will ship an empty one. Until an app has one, QA seeds by hand.
+- Optional, for the person (that file is outside this repo): the organisation-level instructions may
+  carry one sentence, since the exception names repo-only agents and so lives in the repo guidelines
+  alone: "A repo's own rules may allow a local copy of production data for investigation; follow
+  them, and never use one anywhere else."
+
 ## v0.7.4 — 2026-12-02
 
 ### Added
