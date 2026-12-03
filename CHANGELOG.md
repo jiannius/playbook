@@ -18,10 +18,12 @@ Upgrading across several minors? Do each minor's **Upgrading** steps in order, o
 - **A narrow exception to "production is off-limits": a local copy of production data.** The
   guidelines allow one only when the person's task says the issue needs real data, and only for
   `data-investigator`, `data-backfill` (dry run) and `debugger`. Read first, write only what the task
-  needs, mail to the log (`MAIL_MAILER=log`), no queue worker or scheduler, no third-party calls
+  needs, mail to the log (`MAIL_MAILER=log`), no queue worker or scheduler and `QUEUE_CONNECTION=null`, no third-party calls
   (WhatsApp, e-invoicing, payment gateways, accounting sync, webhooks) unless the task allows one, and
-  nothing from it in issues, PRs, commits or screenshots. The three agents point at it and say in
-  their report that they used a copy. Never in QA or UI review.
+  nothing from it in issues, PRs, commits or screenshots. It must be a copy the person already put on
+  the machine, never fetched, dumped or restored from a production server, and its stored credentials
+  and integration settings are never printed or used. The three agents point at it and say in their
+  report that they used a copy. Never in QA or UI review.
 - **Every app keeps `database/seeders/DemoSeeder.php`** (a section in `jiannius-dev`): made-up data
   from factories and Faker, covering each status, an empty and a full list, a long name, more than one
   organization and a user for each role, and refusing to run unless the environment is `local` or
@@ -42,8 +44,13 @@ Upgrading across several minors? Do each minor's **Upgrading** steps in order, o
 - **UI review screenshots come only from demo data.** They are saved in the checkout the run was
   started in, because the worktree is removed at the end. A "before" run now builds its own database
   at the merge base with `migrate:fresh` and the `DemoSeeder`, replacing "do not run migrations here".
-- Where the guidelines told agents to stop if the connection "is production", they now say a
-  production server: a local database that holds a copy is not one.
+- Where the guidelines told agents to stop if the connection "is production", they now say to stop
+  unless the database host is this machine or the staging the person named. `debugger` gets the same
+  check.
+- The QA worktree uses `npm ci`, forces `MAIL_MAILER=log`, `QUEUE_CONNECTION=sync`, its own cache and
+  Redis prefixes and `FILESYSTEM_DISK=local` in its own `.env` copy, and is cleared with
+  `git checkout -- .` and `git clean -fd` inside the throwaway worktree before `git worktree remove`
+  (`--force` stays banned).
 - `resources/team-rules.md` is unchanged and stays stricter: a repo without playbook has none of the
   agents the exception names.
 
@@ -53,8 +60,10 @@ Upgrading across several minors? Do each minor's **Upgrading** steps in order, o
   No constraint bump is needed: everything here is synced content.
 - Add `database/seeders/DemoSeeder.php` to each app, with the `local` / `testing` guard from the
   `jiannius-dev` skill. The app skeleton will ship an empty one. Until an app has one, QA seeds by hand.
-- The organisation-level instructions carry a short copy of the production rule. Add the exception's
-  sentence there too; that file is outside this repo.
+- Optional, for the person (that file is outside this repo): the organisation-level instructions may
+  carry one sentence, since the exception names repo-only agents and so lives in the repo guidelines
+  alone: "A repo's own rules may allow a local copy of production data for investigation; follow
+  them, and never use one anywhere else."
 
 ## v0.7.4 — 2026-12-02
 

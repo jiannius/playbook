@@ -140,7 +140,7 @@ A package (Testbench, no app database) has none, and this rule does not apply to
 - **It refuses to run outside local and testing**, as its first line:
 
   ```php
-  abort_unless(app()->environment(['local', 'testing']), 1, 'DemoSeeder runs on local or testing only.');
+  throw_unless(app()->environment(['local', 'testing']), RuntimeException::class, 'DemoSeeder runs only in local or testing.');
   ```
 
 - **A PR that adds a model, a status or a screen extends it**, so the next QA run sees the new thing.

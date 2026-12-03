@@ -24,8 +24,14 @@ it('carries the real-data exception in core, narrow and local', function () {
         ->toContain('make no third-party calls')
         ->toContain('Put nothing from it in issues, PRs, commits or screenshots')
         ->toContain('Never in QA or UI review')
-        // The connection check now stops on a server, not on a local copy.
-        ->toContain('stop if it is a production server');
+        // The connection check is positive: this machine or the named staging, nothing else.
+        ->toContain('stop unless the database host is this machine or the staging the person named')
+        ->toContain('Use only a copy the person already put on this machine')
+        ->toContain('never fetch, dump or restore one from a production server')
+        ->toContain('never print or use the credentials, tokens or integration settings stored in it')
+        ->toContain('set `QUEUE_CONNECTION=null` so no job runs inline under `sync` either')
+        ->toContain('or as a session doing that work itself because the agent is opted out')
+        ->toContain('A dry run writes nothing permanent');
 });
 
 it('has the three data agents point at the exception, and report that they used it', function () {
@@ -36,11 +42,18 @@ it('has the three data agents point at the exception, and report that they used 
             ->toContain('If you used one, say so in your report');
     }
 
-    foreach (['data-investigator', 'data-backfill'] as $agent) {
-        expect(demoDataText("resources/claude/agents/{$agent}.md"))->toContain('stop if the connection is a production server');
+    foreach (['data-investigator', 'data-backfill', 'debugger'] as $agent) {
+        expect(demoDataText("resources/claude/agents/{$agent}.md"))
+            ->toContain('stop unless the database host is this machine, or the staging the person named')
+            ->toContain('the person already put the copy on this machine (never fetch, dump or restore one from a production server)')
+            ->toContain('`QUEUE_CONNECTION=null` so no job runs inline')
+            ->not->toContain('looks like production')
+            ->not->toContain('if the connection is a production server');
     }
 
-    expect(demoDataText('resources/claude/agents/data-backfill.md'))->toContain('the dry run is the only run on it');
+    expect(demoDataText('resources/claude/agents/data-backfill.md'))
+        ->toContain('the dry run is the only run on it and writes nothing permanent')
+        ->not->toContain('write only what the task needs');
 });
 
 it('keeps QA and UI review on made-up data, even when the task asks for real data', function () {
@@ -70,9 +83,25 @@ it('runs QA in its own worktree, on its own database and Herd site, and cleans u
         ->toContain('seed by hand with its factories')
         ->toContain('recommend the repo add a `DemoSeeder`')
         ->toContain('A local app the PR calls')
+        ->toContain('that branch is trusted, as it is not a PR')
+        ->toContain('Any token or URL the app under test needs comes from the other app\'s demo data')
+        ->toContain('`composer install`, `npm ci`, `npm run build`')
+        ->not->toContain('`npm install`, `npm run build`')
+        ->toContain('`MAIL_MAILER=log`, `QUEUE_CONNECTION=sync`, `FILESYSTEM_DISK=local`')
+        ->toContain('unique `CACHE_PREFIX` and `REDIS_PREFIX`')
+        ->toContain('Blank every third-party key and token')
+        ->toContain('`herd isolate`')
+        ->toContain('MySQL or MariaDB')
+        ->toContain('PostgreSQL')
+        ->toContain('SQLite')
+        ->toContain('drop only a database named exactly `<app>_fake_<task>`')
+        ->toContain('`git clean -fd -- .claude AGENTS.md boost.json`')
+        ->toContain('`git worktree remove` refuses when tracked files are modified or untracked files exist, and `--force` is banned')
+        ->toContain('checkout -- .')
+        ->toContain('never the main checkout')
+        ->toContain('`before_note` records any difference in the data')
         ->toContain('## 6. Clean up what the run created')
         ->toContain('herd unlink <app>-<task>')
-        ->toContain('drop the <app>_fake_<task> database')
         ->toContain('worktree remove')
         ->toContain('so a leftover from a crash is found by it')
         ->toContain('*Apps only.*');
@@ -81,6 +110,9 @@ it('runs QA in its own worktree, on its own database and Herd site, and cleans u
         ->toContain('in its own git worktree named after the task')
         ->toContain('Never test in the main checkout')
         ->toContain('remove what you created, also after a failure')
+        ->toContain('`git clean -fd -- .claude AGENTS.md boost.json`')
+        ->toContain('force `MAIL_MAILER=log`, `QUEUE_CONNECTION=sync`, `FILESYSTEM_DISK=local` and unique cache and Redis prefixes')
+        ->toContain('clear that throwaway worktree with `git checkout -- .` and `git clean -fd`')
         ->toContain('This is for apps only');
 });
 
@@ -108,7 +140,8 @@ it('has every app keep a DemoSeeder, guarded, and has pr-reviewer check it', fun
         ->toContain('Made-up data only')
         ->toContain('never copied from a real database')
         ->toContain('a user for each role')
-        ->toContain("abort_unless(app()->environment(['local', 'testing'])")
+        ->toContain("throw_unless(app()->environment(['local', 'testing']), RuntimeException::class")
+        ->not->toContain('abort_unless')
         ->toContain('A package')
         ->toContain('this rule does not apply to it');
 
@@ -122,4 +155,10 @@ it('leaves the team rules stricter, since a repo without playbook has no such ag
     expect(demoDataText('resources/team-rules.md'))
         ->toContain('Never run against, modify or deploy to production.')
         ->not->toContain('local copy of production');
+});
+
+it('offers the org-level sentence as optional, and keeps the exception in core', function () {
+    expect(demoDataText('CHANGELOG.md'))
+        ->toContain('Optional, for the person (that file is outside this repo)')
+        ->toContain("A repo's own rules may allow a local copy of production data for investigation; follow them, and never use one anywhere else.");
 });
