@@ -56,9 +56,11 @@ git worktree add --detach <main>/.claude/worktrees/<task> FETCH_HEAD
    branch>`. A "before" run uses the merge base (section 7).
 2. **`composer install`, `npm ci`, `npm run build`** in the worktree: it starts with no `vendor/` or
    `node_modules/`, and `npm ci` leaves the lock file alone. `npm run build` is always needed, or new
-   Tailwind classes and JS will not render. If the main site runs an isolated PHP version
-   (`herd isolate` shows it), run `herd isolate <version>` for the task's site after step 5, so the
-   worktree runs the same PHP.
+   Tailwind classes and JS will not render. Note the main site's PHP version before you
+   install (`herd isolate` shows it). The task's site can only be isolated once it is linked (step
+   5), and linking before the install would let Herd's Boost integration run on a stale `vendor/`, so
+   run `herd isolate <version>` right after step 5 and then `composer install` again, so the worktree
+   installs and runs under the same PHP as the main site.
 3. **Copy the main checkout's `.env` into the worktree, never print it, and never edit the main
    checkout's `.env`.** Edit the worktree's copy only, with `sed` or similar and without printing the
    file:
@@ -67,8 +69,11 @@ git worktree add --detach <main>/.claude/worktrees/<task> FETCH_HEAD
    - `MAIL_MAILER=log`, `QUEUE_CONNECTION=sync`, `FILESYSTEM_DISK=local`, and a unique `CACHE_PREFIX`
      and `REDIS_PREFIX` such as `<app>_<task>_`, so the run shares no cache, queue or storage with
      the main app.
-   - Blank every third-party key and token (payments, messaging, e-invoicing, accounting, webhooks),
-     or state in your report that no third-party call is made on demo data.
+   - Blank every third-party key and token (payments, messaging, e-invoicing, accounting, webhooks).
+     A feature that needs a sandbox key is the tester's decision, not yours. A job that fails inline
+     on a blank key is an environment gap, not a PR bug: say so, do not file it as one.
+   - QA's throwaway app uses `QUEUE_CONNECTION=sync` on demo data; a real-data run (never QA) uses
+     `null`.
 
    Check `APP_ENV` is `local` and the database host is local.
 4. **Create that database** on the local server, with the credentials in the worktree's `.env`, never
@@ -83,7 +88,8 @@ git worktree add --detach <main>/.claude/worktrees/<task> FETCH_HEAD
    restore the tracked files with `git checkout -- <paths>`, remove the new ones with
    `git clean -fd -- .claude AGENTS.md boost.json`, and say so in your report.
 7. **Before anything writes, check the connection**: the database must be `<app>_fake_<task>` on a
-   local host (for example `php artisan db:show`). Stop if it is anything else. Then:
+   local host (for example `php artisan db:show`). A tunnel or proxy to a remote database is not a
+   local host. For SQLite, check the file is under the worktree instead. Stop if it is anything else. Then:
 
    ```bash
    php artisan migrate:fresh
@@ -177,9 +183,13 @@ Then the database: drop only a database named exactly `<app>_fake_<task>`, after
 not empty and matches (MySQL or MariaDB, `DROP DATABASE`; PostgreSQL, `dropdb`; SQLite, delete the
 file you made). Then the worktree. `git worktree remove` refuses when tracked files are modified or
 untracked files exist, and `--force` is banned, so first clear the throwaway worktree itself, never
-the main checkout:
+the main checkout. Before any `checkout`, `clean` or `remove`, confirm `<task>` is not empty and that
+`git -C <main>/.claude/worktrees/<task> rev-parse --show-toplevel` prints exactly that worktree
+path; otherwise stop and report. Put what `status --porcelain` showed before you cleared it in your
+report.
 
 ```bash
+git -C <main>/.claude/worktrees/<task> rev-parse --show-toplevel
 git -C <main>/.claude/worktrees/<task> status --porcelain
 git -C <main>/.claude/worktrees/<task> checkout -- .
 git -C <main>/.claude/worktrees/<task> clean -fd

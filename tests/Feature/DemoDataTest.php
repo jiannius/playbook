@@ -31,7 +31,8 @@ it('carries the real-data exception in core, narrow and local', function () {
         ->toContain('never print or use the credentials, tokens or integration settings stored in it')
         ->toContain('set `QUEUE_CONNECTION=null` so no job runs inline under `sync` either')
         ->toContain('or as a session doing that work itself because the agent is opted out')
-        ->toContain('A dry run writes nothing permanent');
+        ->toContain('A dry run writes nothing permanent')
+        ->toContain('A SQLite file on this machine counts as this machine; a tunnel or proxy to a remote database does not.');
 });
 
 it('has the three data agents point at the exception, and report that they used it', function () {
@@ -46,6 +47,7 @@ it('has the three data agents point at the exception, and report that they used 
         expect(demoDataText("resources/claude/agents/{$agent}.md"))
             ->toContain('stop unless the database host is this machine, or the staging the person named')
             ->toContain('the person already put the copy on this machine (never fetch, dump or restore one from a production server)')
+            ->toContain('A SQLite file on this machine counts as this machine; a tunnel or proxy to a remote database does not.')
             ->toContain('`QUEUE_CONNECTION=null` so no job runs inline')
             ->not->toContain('looks like production')
             ->not->toContain('if the connection is a production server');
@@ -90,7 +92,16 @@ it('runs QA in its own worktree, on its own database and Herd site, and cleans u
         ->toContain('`MAIL_MAILER=log`, `QUEUE_CONNECTION=sync`, `FILESYSTEM_DISK=local`')
         ->toContain('unique `CACHE_PREFIX` and `REDIS_PREFIX`')
         ->toContain('Blank every third-party key and token')
-        ->toContain('`herd isolate`')
+        ->toContain('run `herd isolate <version>` right after step 5 and then `composer install` again')
+        ->toContain('A tunnel or proxy to a remote database is not a local host')
+        ->toContain('For SQLite, check the file is under the worktree instead')
+        ->toContain('confirm `<task>` is not empty')
+        ->toContain('rev-parse --show-toplevel` prints exactly that worktree path')
+        ->toContain('what `status --porcelain` showed before you cleared it')
+        ->toContain('A feature that needs a sandbox key is the tester\'s decision')
+        ->toContain('an environment gap, not a PR bug')
+        ->toContain("QA's throwaway app uses `QUEUE_CONNECTION=sync` on demo data; a real-data run (never QA) uses `null`")
+        ->not->toContain('state in your report that no third-party call')
         ->toContain('MySQL or MariaDB')
         ->toContain('PostgreSQL')
         ->toContain('SQLite')
@@ -113,6 +124,9 @@ it('runs QA in its own worktree, on its own database and Herd site, and cleans u
         ->toContain('`git clean -fd -- .claude AGENTS.md boost.json`')
         ->toContain('force `MAIL_MAILER=log`, `QUEUE_CONNECTION=sync`, `FILESYSTEM_DISK=local` and unique cache and Redis prefixes')
         ->toContain('clear that throwaway worktree with `git checkout -- .` and `git clean -fd`')
+        ->toContain('confirm `<task>` is not empty and that `git -C <path> rev-parse --show-toplevel` prints exactly that worktree\'s path')
+        ->toContain('report what `git status --porcelain` showed')
+        ->toContain('a feature that needs a sandbox key is the tester\'s decision')
         ->toContain('This is for apps only');
 });
 

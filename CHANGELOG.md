@@ -51,6 +51,10 @@ Upgrading across several minors? Do each minor's **Upgrading** steps in order, o
   Redis prefixes and `FILESYSTEM_DISK=local` in its own `.env` copy, and is cleared with
   `git checkout -- .` and `git clean -fd` inside the throwaway worktree before `git worktree remove`
   (`--force` stays banned).
+- The connection check counts a SQLite file on this machine as this machine, and a tunnel or proxy to
+  a remote database as not. The worktree clean-up confirms the path is the throwaway worktree before
+  it clears or removes anything, and reports what `git status` showed. QA blanks every third-party
+  key; a job that fails on a blank key is an environment gap, not a PR bug.
 - `resources/team-rules.md` is unchanged and stays stricter: a repo without playbook has none of the
   agents the exception names.
 

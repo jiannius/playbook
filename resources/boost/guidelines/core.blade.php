@@ -12,7 +12,8 @@ means never connect to, run against or modify a production server.
   data backfills may also run against **staging**, but
   only when you were explicitly given it by the person who asked for the task. Check the connection
   before running anything that writes, and stop unless the database host is this machine or the
-  staging the person named.
+  staging the person named. A SQLite file on this machine counts as this machine; a tunnel or proxy
+  to a remote database does not.
 - Deploys and releases to production are a maintainer's explicit action. Never initiate one.
 - Reading code or logs to diagnose a problem is fine. Changing a running production system is not.
 
