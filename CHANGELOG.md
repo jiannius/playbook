@@ -55,6 +55,13 @@ Upgrading across several minors? Do each minor's **Upgrading** steps in order, o
   a remote database as not. The worktree clean-up confirms the path is the throwaway worktree before
   it clears or removes anything, and reports what `git status` showed. QA blanks every third-party
   key; a job that fails on a blank key is an environment gap, not a PR bug.
+- Notes from the first real QA run on a worktree: the worktree sits outside the main checkout's tracked
+  tree (a session's worktree guard may refuse `.claude/worktrees/`); multi-line `.env` values are
+  dropped whole and the file is checked to still parse; the engine comes from `DB_CONNECTION`; the
+  fake database is checked empty through `information_schema`; a called app gets a new API token
+  minted in its own fake database; https is decided by whether the app redirects; and the browser
+  closes before the clean-up, so a late Vite cache cannot block `git worktree remove`. The same setup
+  applies when the skill runs in the main session.
 - `resources/team-rules.md` is unchanged and stays stricter: a repo without playbook has none of the
   agents the exception names.
 
