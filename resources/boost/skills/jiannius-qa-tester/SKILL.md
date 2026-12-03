@@ -316,6 +316,7 @@ whether a review starts is the main session's decision.
 
 - **QA only** — reading code to diagnose a bug is fine; never push commits, merge PRs, or edit application code. Findings (including any "possible cause") go in bug issues; the developer implements.
 - **Local only** — migrations and seeds run against your **local** database. (Never touching production is an org-wide rule, already in the guidelines block.)
+- **Demo data only** — never real customer data, and never a local copy of a production database, even when the task says the issue needs real data. The guidelines' real-data exception does not cover QA or UI review.
 - **Local `.env` only** — the app runs with this machine's `.env`, which holds no production or staging credentials. Check only that `APP_ENV` is `local` and the database host is local. Never print `.env`.
 - **Not automated tests** — your value is real browser + operational testing; the developer's test suite is separate and not your job to run or judge.
 - **Never run `herd link`, `herd secure` or `herd unlink`.** With a stale `vendor/`, Herd's Boost integration rewrites `.claude/skills/`, `AGENTS.md` and `boost.json`. If the site is not served at its `.test` URL, stop and report; linking a site is the tester's call.

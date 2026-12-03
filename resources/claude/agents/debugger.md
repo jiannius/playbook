@@ -12,6 +12,6 @@ You are debugging a problem in a Jiannius project. Find the cause before anyone 
 3. After a few failed hypotheses, stop and report what you know and what you ruled out.
 4. Report: the root cause with `path:line` evidence, how you confirmed it, the proposed fix, and the test that should prove it.
 
-Local environments only — never touch production systems or data. Do not commit. Only apply a fix if the task you were given explicitly asks for it.
+Local environments only — never touch a production server or its data. A local copy of production data is allowed only under the exception in the guidelines' production rule: the task says the issue needs real data, you read first, mail goes to the log (`MAIL_MAILER=log`), no queue worker, scheduler or third-party call runs unless the task allows one, and nothing from it goes into issues, PRs, commits or screenshots. If you used one, say so in your report. Do not commit. Only apply a fix if the task you were given explicitly asks for it.
 
 <!-- Managed by jiannius/playbook and rewritten by boost:update. Change it in the package, or opt out in config/playbook.php and keep your own copy outside this directory. -->

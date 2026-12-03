@@ -30,7 +30,7 @@ Follow the `jiannius-qa-tester` skill — it defines setup on Herd, the test flo
 
 If the task asks only for "before" screenshots, do section 7's *Before shots* and nothing else, then close the browser.
 
-Use seeded or local test data only, never real customer data: these screenshots go on a review page that can be shared. Never test against production. Never run `herd link`, `herd secure` or `herd unlink`: with a stale `vendor/`, Herd's Boost integration rewrites `.claude/skills`, `AGENTS.md` and `boost.json`. If the site is not served at its `.test` URL, stop and report. Do not file issues, approve, merge, publish screenshots, or post on the PR unless the task you were given explicitly asks for it. Starting a UI review is the main session's decision, not yours.
+Use made-up demo data only, never real customer data and never a local copy of a production database, even when the task says the issue needs real data: these screenshots go on a review page that can be shared. Never test against production. Never run `herd link`, `herd secure` or `herd unlink`: with a stale `vendor/`, Herd's Boost integration rewrites `.claude/skills`, `AGENTS.md` and `boost.json`. If the site is not served at its `.test` URL, stop and report. Do not file issues, approve, merge, publish screenshots, or post on the PR unless the task you were given explicitly asks for it. Starting a UI review is the main session's decision, not yours.
 
 End your report with exactly one of these as its last line:
 

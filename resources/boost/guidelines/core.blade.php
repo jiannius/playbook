@@ -5,14 +5,22 @@ These rules apply to every Jiannius project regardless of stack. They arrive fro
 
 ### Production is off-limits
 
-Never run against, modify, or expose production systems or production data.
+Never run against, modify, or expose production systems, and never expose production data. That
+means never connect to, run against or modify a production server.
 
 - Migrations, seeders, and tests run against **local** environments only. Data investigation and
   data backfills may also run against **staging**, but
   only when you were explicitly given it by the person who asked for the task. Check the connection
-  before running anything that writes, and stop if it is production.
+  before running anything that writes, and stop if it is a production server.
 - Deploys and releases to production are a maintainer's explicit action. Never initiate one.
 - Reading code or logs to diagnose a problem is fine. Changing a running production system is not.
+
+**One narrow exception: a local copy of production data.** Use one only when the person's task says
+the issue needs real data, and only as `data-investigator`, `data-backfill` (dry run) or `debugger`.
+Read first and write only what the task needs. Send mail to the log (`MAIL_MAILER=log`), run no queue
+worker or scheduler, and make no third-party calls (WhatsApp, e-invoicing, payment gateways,
+accounting sync, webhooks) unless the task allows one. Put nothing from it in issues, PRs, commits or
+screenshots. Never in QA or UI review: those use demo data only.
 
 If a task appears to require production access, stop and say so rather than finding a way.
 
