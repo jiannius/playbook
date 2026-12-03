@@ -60,7 +60,7 @@ it('gives qa-tester and its skill the same report lines', function () {
 it('keeps UI review screenshots on test data, in one gitignored folder', function () {
     expect(uiReviewText('resources/boost/skills/jiannius-qa-tester/SKILL.md'))
         ->toContain('## 7. Screenshots for a UI review (Claude Code only)')
-        ->toContain('Seeded or local test data only')
+        ->toContain('**Demo data only**')
         ->toContain('never a local copy of a production database')
         ->toContain('storage/app/ui-review/pr-<N>/r<round>/')
         ->toContain('git check-ignore')
@@ -86,7 +86,8 @@ it('takes before shots only when asked, without moving a local branch or migrati
         ->toContain('**Before shots** — only when the task asks for them')
         ->toContain('git merge-base origin/<base-branch> <PR head sha>')
         ->toContain('the merge base, not the base\'s tip')
-        ->toContain('Do not run migrations here');
+        // The base gets its own throwaway database, so `migrate:fresh` there is right.
+        ->toContain('`migrate:fresh` and the `DemoSeeder` run at the base');
 });
 
 it('keeps the manifest and the shots consistent from run to run', function () {
@@ -99,14 +100,20 @@ it('keeps the manifest and the shots consistent from run to run', function () {
         ->toContain('never by editing `.env`');
 });
 
-it('never lets QA run herd link, secure or unlink', function () {
+it('lifts the herd link ban only for the task\'s own site, never the main checkout\'s', function () {
     // With a stale vendor/, Herd's Boost integration rewrites .claude/skills, AGENTS.md and
-    // boost.json. A prompt telling qa-tester not to was not enough; it has to be a standing rule.
+    // boost.json, so the worktree is checked right after linking, and the main checkout's site and
+    // .env stay untouchable.
     expect(uiReviewText('resources/claude/agents/qa-tester.md'))
-        ->toContain('Never run `herd link`, `herd secure` or `herd unlink`');
+        ->toContain('for your own `<app>-<task>` site only')
+        ->toContain("Never link, unlink, secure or unsecure the main checkout's site, and never edit the main checkout's `.env`")
+        ->toContain('shows no change to `.claude/`, `AGENTS.md` or `boost.json`')
+        ->not->toContain('Never run `herd link`, `herd secure` or `herd unlink`');
 
     expect(uiReviewText('resources/boost/skills/jiannius-qa-tester/SKILL.md'))
-        ->toContain('Never run `herd link`, `herd secure` or `herd unlink`')
+        ->toContain("**Never link, unlink, secure or unsecure the main checkout's site, and never edit the main checkout's `.env`.**")
+        ->toContain('must show no change to `.claude/`, `AGENTS.md` or `boost.json`')
+        ->not->toContain('Never run `herd link`, `herd secure` or `herd unlink`')
         ->not->toContain('then `herd link` it');
 });
 
