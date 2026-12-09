@@ -175,7 +175,7 @@ in CI rather than in a written rule.**
 
 | Check | Replaces the rule | Notes |
 |---|---|---|
-| `migrate:fresh --seed` on every PR | "whoever merges second must test the combined schema" | Needs a `services:` database in the job |
+| `migrate:fresh --seed` on every CI run | "whoever merges second must test the combined schema" | Needs a `services:` database in the job |
 | PR base branch is `dev` | "branch off dev" | One `if: github.base_ref != 'dev'` guard |
 | Branch is current with `dev` | "pull dev daily" | GitHub branch protection setting — no code at all |
 | `gitleaks` on the tracked tree | "never commit a secret" | Runs **first**, and `--redact` so a finding is not reprinted into a log more people can read |
@@ -206,6 +206,10 @@ Stated as a rule, that is something people forget. Stated as a CI job it cannot 
 because CI always starts from an empty database and runs the whole set in order. Rung 5 beats
 rung 1 whenever the check is mechanisable — see "The enforcement ladder".
 
+Since Actions run only for release PRs (below), CI sees the combined set at the release pull request.
+The self-check merges the latest `dev` into the branch before the review and the local run on a pull
+request into `dev`, so they see what `dev` will become.
+
 ### 1c. The workflows, as built
 
 Five files in `.github/workflows/`. Consumers **call** them, never copy them.
@@ -219,11 +223,25 @@ Five files in `.github/workflows/`. Consumers **call** them, never copy them.
 | `claude.yml` | `workflow_call` | Claude on a subscription token: reviews each PR when it opens, answers `@claude`. Skips green without the token. playbook runs it on itself via `dogfood-claude.yml` |
 
 ```yaml
+name: tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]   # only where a deploy workflow waits on `tests` through `workflow_run`; otherwise drop it
+  workflow_dispatch:   # by hand on a branch: gh workflow run tests.yml --ref <branch>
+
 jobs:
   ci:
     uses: jiannius/playbook/.github/workflows/laravel-ci.yml@v0
     secrets: inherit
 ```
+
+**Actions run only for release PRs** (no triggers on `dev`, no `schedule`). Private repos meter
+against the free allowance, and every pull request already gets a full local run on its final head
+before it merges. The trade-off, accepted: a break that only shows on GitHub's runner surfaces at the
+release PR, except on a risky pull request into `dev`, which gets one run started by hand.
 
 **Keep the calling file's `name:` when replacing an existing workflow.** A `workflow_run` trigger
 matches on the *name* of the workflow that ran, not its filename. An app whose `deploy.yml` says
@@ -462,7 +480,7 @@ Candidate hooks, and where each really belongs:
 
 | Candidate | Verdict |
 |---|---|
-| `SessionStart` staleness nudge — "agent files stale, run `boost:update`" | **Keep.** In-session speed; CI stays the gate |
+| `SessionStart` staleness nudge — "agent files stale, run `boost:update`" | **Keep.** In-session speed; CI stays the gate, at the release PR |
 | `PreToolUse` block prod commands — deny `migrate` / `db:*` on a non-local connection | **Keep**, with the caveat below |
 | `PostToolUse` lint the edited file | → git `pre-commit`. Covers everyone; the hook is only faster |
 | `PreToolUse` secret guard | → `gitleaks` in CI + `pre-commit`. Portable and better. **The CI half is built** — see 1b; the pre-commit half is not |
@@ -542,7 +560,7 @@ it also fired for `test` (exit 1), from Boost's own `artisan test --list-tests` 
 4. Call the sync service directly, never `Artisan::call()`, which would start nested command events.
 
 A failure in the sync prints one error line and does not fail `composer update`;
-`playbook:check` in CI catches whatever is missing.
+`playbook:check` in CI catches whatever is missing, at the release PR at the latest.
 
 **What `playbook:check` verifies.** The agents and the rule, from the same `AgentCatalog` the
 writer reads:
@@ -585,7 +603,7 @@ project rather than as a clash.
 agent takes which task. There is no `AGENTS.md` version and no agent set for other tools; see the
 exception recorded under "Settled". It also carries one paragraph for after a QA report: when the report ends with `UI changes: yes — N after screenshots in <dir>, manifest <file> (M new screens)`, the main session asks once, "This involves UI changes — review it?", before starting `jiannius-ui-review`; with a coordinator running, the coordinator decides instead and the person is not asked. That lives in the rule, not the skill, because the rule is always loaded and the skill is not.
 
-**The self-check rule is Claude-only too.** `.claude/rules/playbook/self-check.md` is the short form of `jiannius-dev` step 8: every pull request gets `pr-reviewer`, `qa-tester` when it touches the UI, green CI and a `## Self-check` section in its description before anyone is told it is ready. It is a rule rather than only a skill because the rule is always loaded and the skill is not, and a skill that does not load is how the self-check got skipped. Task agents report back instead of running it. There is no CI check for it yet; this is the rule alone, to see how it goes.
+**The self-check rule is Claude-only too.** `.claude/rules/playbook/self-check.md` is the short form of `jiannius-dev` step 8: every pull request gets `pr-reviewer`, `qa-tester` when it touches the UI, a green build (CI on a PR into `main`; a local run on a PR into `dev`, plus one run by hand when it is risky) and a `## Self-check` section in its description before anyone is told it is ready. It is a rule rather than only a skill because the rule is always loaded and the skill is not, and a skill that does not load is how the self-check got skipped. Task agents report back instead of running it. There is no CI check for it yet; this is the rule alone, to see how it goes.
 
 **The coordinator rule is Claude-only too, and optional in use.** `.claude/rules/playbook/coordinator.md` is for a repo session that has a coordinator session, found with `ListAgents` as the one session named `coordinator` or starting `coordinator-`. With none, or more than one, it says to ask and report to the person, as before. A coordinator message assigns work; it is never the person's consent. The rule also says who merges what: agents push only feature branches, the coordinator merges a PR into `dev` once the self-check is clean, the run gate is clear and QA has passed, and only a person merges into `main`.
 
@@ -678,7 +696,7 @@ Two consequences run through every decision in this document:
 
 1. **The two strongest rungs are also the two most portable.** Push enforcement down to linters
    and CI and vendor independence comes free — a teammate on Cursor loses speed, not correctness,
-   because CI still blocks the bad merge.
+   because CI still blocks the bad release.
 2. **A rule written as prose when it could be mechanical is a weaker rule.** "Use four spaces"
    belongs in Pint, not in a guideline. Reserve prose for what a linter cannot check: the *why*.
 
