@@ -36,7 +36,7 @@ it('checks a pull request into dev with a local run', function (string $path) {
 })->with('self-check texts');
 
 it('merges the latest dev into the branch before the final local run', function (string $path) {
-    expect(unwrapped($path))->toContain('First merge the latest `dev` into the branch and push, so the run tests what `dev` will become.');
+    expect(unwrapped($path))->toContain('first merge the latest `dev` into the branch and push, so the review, the run gate and the local run all see what `dev` will become');
 })->with('self-check texts');
 
 it('gives a risky pull request into dev one GitHub run by hand', function (string $path) {
@@ -50,6 +50,7 @@ it('gives a risky pull request into dev one GitHub run by hand', function (strin
 it('takes the by-hand run id from the head being checked, never the newest on the branch', function (string $path) {
     expect(unwrapped($path))
         ->toContain('gh run list --workflow tests.yml --commit <sha> --event workflow_dispatch')
+        ->toContain('full 40-character head SHA')
         ->not->toContain('--branch <branch> --event workflow_dispatch')
         ->toContain('CI by hand: not possible — <reason>');
 })->with('self-check texts');

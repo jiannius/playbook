@@ -22,7 +22,7 @@ Upgrading across several minors? Do each minor's **Upgrading** steps in order, o
   `schedule`. The trade-off: a break that only shows on GitHub's runner surfaces at the release PR,
   not on its own pull request. So does a break between two pull requests, such as migration order:
   a local run of the branch head alone would miss it. So the self-check merges the latest `dev` into
-  the branch and pushes before the final run, which narrows that gap. `claude.yml`, where turned on,
+  the branch and pushes before the review and the final run, which narrows that gap. `claude.yml`, where turned on,
   is unchanged.
 - **A pull request into `dev` is checked by a local run** on a clean checkout of its final head: the
   full suite, `pint --test`, `migrate:fresh --seed`, `playbook:check`, `composer audit --locked`, and

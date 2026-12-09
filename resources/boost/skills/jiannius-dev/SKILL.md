@@ -57,9 +57,9 @@ already in context from the guidelines block.
 5. Run **`npm run build`** when you add Tailwind classes or JS (hashed assets won't render otherwise).
 6. Commit using **Conventional Commits**.
 7. Open a **`feature → dev` PR** and **link the issue**.
-8. **Check it yourself before anyone else does.** Skip this for a PR that only touches docs or
+8. **Check it yourself before anyone else does.** For a PR into `dev`, first merge the latest `dev` into the branch and push, so the review, the run gate and the local run all see what `dev` will become; if `dev` moves before you finish, merge again and start over. Skip this for a PR that only touches docs or
    config, and for the release PR (the integration branch into `main`). The docs or config skip
-   never covers a PR into `dev` that changes a file on the risky list below. The always-on rule
+   never covers a PR into `dev` that changes a file on the risky list below (`config/` is on it). The always-on rule
    `self-check.md` is the short form of this step.
    - Run **`pr-reviewer`** on the PR. Fix every finding behind a "request changes" verdict, and
      push before going on.
@@ -70,8 +70,7 @@ already in context from the guidelines block.
      coordinator decides instead of asking you.
    - **Check the build. GitHub Actions run only for release PRs**, so where the PR goes decides
      how.
-   - **A PR into `dev`: no CI runs.** First merge the latest `dev` into the branch and push, so the
-     run tests what `dev` will become. Then run what CI would run, locally on a clean checkout of the
+   - **A PR into `dev`: no CI runs.** Run what CI would run, locally on a clean checkout of the
      PR's final head (its own worktree and `DB_DATABASE`, on MySQL when CI uses it): the full
      suite, `vendor/bin/pint --test`, `migrate:fresh --seed`, `php artisan playbook:check`
      (`vendor/bin/testbench playbook:check` in a package) and `composer audit --locked`, plus `npm run build` if the repo builds assets and a `gitleaks`
@@ -81,8 +80,9 @@ already in context from the guidelines block.
      means it changes `composer.lock`, `package-lock.json`, a migration, `config/`, a workflow
      under `.github/`, or the PHP or Node version. Run `gh workflow run tests.yml --ref <branch>`
      (the repo's own test workflow, if it has another name). Get the id with
-     `gh run list --workflow tests.yml --commit <sha> --event workflow_dispatch`, asking again until
-     a run for that head shows, then `gh run watch <run-id> --exit-status`. It catches what the Mac
+     `gh run list --workflow tests.yml --commit <sha> --event workflow_dispatch` (`<sha>` is the full
+     40-character head SHA from `git rev-parse HEAD`; an abbreviated one matches nothing), asking
+     again until a run for that head shows, then `gh run watch <run-id> --exit-status`. It catches what the Mac
      can't: Linux's case-sensitive file names, and the CI's PHP and MySQL versions. Record it as
      "CI (by hand, risky PR) green at `<sha>`". A green run GitHub already made on that head counts
      too. If GitHub refuses to start one (`workflow_dispatch` is not yet on the default branch or on
@@ -108,7 +108,8 @@ already in context from the guidelines block.
      "n/a — no UI"), the build result, and whether you checked it by hand. The build result is
      "CI green"; or "CI: none for PRs into dev — full suite green locally at `<sha>`, N tests",
      plus "CI (by hand, risky PR) green at `<sha>`" for a risky one; or
-     "CI out of credit — full suite green locally at `<sha>`, N tests". The record is the signal
+     "CI out of credit — full suite green locally at `<sha>`, N tests". A by-hand run GitHub
+     refused is recorded as "CI by hand: not possible — <reason>". The record is the signal
      that the PR is ready. Your reviewer reads it instead of re-running the agents, so a PR without
      it gets checked again from scratch.
 9. **Ask the lead to review it, and don't merge it yourself.** The lead judges whether the change

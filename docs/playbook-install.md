@@ -207,8 +207,8 @@ because CI always starts from an empty database and runs the whole set in order.
 rung 1 whenever the check is mechanisable — see "The enforcement ladder".
 
 Since Actions run only for release PRs (below), CI sees the combined set at the release pull request.
-The self-check merges the latest `dev` into the branch before the local run on a pull request into
-`dev`, so that run tests what `dev` will become.
+The self-check merges the latest `dev` into the branch before the review and the local run on a pull
+request into `dev`, so they see what `dev` will become.
 
 ### 1c. The workflows, as built
 
@@ -480,7 +480,7 @@ Candidate hooks, and where each really belongs:
 
 | Candidate | Verdict |
 |---|---|
-| `SessionStart` staleness nudge — "agent files stale, run `boost:update`" | **Keep.** In-session speed; CI stays the gate |
+| `SessionStart` staleness nudge — "agent files stale, run `boost:update`" | **Keep.** In-session speed; CI stays the gate, at the release PR |
 | `PreToolUse` block prod commands — deny `migrate` / `db:*` on a non-local connection | **Keep**, with the caveat below |
 | `PostToolUse` lint the edited file | → git `pre-commit`. Covers everyone; the hook is only faster |
 | `PreToolUse` secret guard | → `gitleaks` in CI + `pre-commit`. Portable and better. **The CI half is built** — see 1b; the pre-commit half is not |
@@ -560,7 +560,7 @@ it also fired for `test` (exit 1), from Boost's own `artisan test --list-tests` 
 4. Call the sync service directly, never `Artisan::call()`, which would start nested command events.
 
 A failure in the sync prints one error line and does not fail `composer update`;
-`playbook:check` in CI catches whatever is missing.
+`playbook:check` in CI catches whatever is missing, at the release PR at the latest.
 
 **What `playbook:check` verifies.** The agents and the rule, from the same `AgentCatalog` the
 writer reads:
@@ -696,7 +696,7 @@ Two consequences run through every decision in this document:
 
 1. **The two strongest rungs are also the two most portable.** Push enforcement down to linters
    and CI and vendor independence comes free — a teammate on Cursor loses speed, not correctness,
-   because CI still blocks the bad merge.
+   because CI still blocks the bad release.
 2. **A rule written as prose when it could be mechanical is a weaker rule.** "Use four spaces"
    belongs in Pint, not in a guideline. Reserve prose for what a linter cannot check: the *why*.
 
