@@ -128,10 +128,10 @@ genuinely cannot be tested, say so plainly rather than leaving it quietly unveri
 - A bug fix starts with a test that fails for the reason the bug exists. Otherwise you cannot know
   the fix worked, only that the symptom stopped.
 
-CI runs the suite on any pull request that touches code, and a repo can narrow that — `paths-ignore`
-skips documentation-only runs, and several checks are opt-outable. So do not treat the pipeline as a
-guarantee that anything ran. What CI can never do, however it is configured, is **run a test that
-does not exist**. Whether a change arrives with one is the part no check can decide for you, which
+CI runs the suite on a release pull request (into `main`) and when started by hand, not on a pull
+request into `dev`, and a repo can narrow it further — `paths-ignore` skips documentation-only runs,
+and several checks are opt-outable. So do not treat the pipeline as a guarantee that anything ran.
+What CI can never do, however it is configured, is **run a test that does not exist**. Whether a change arrives with one is the part no check can decide for you, which
 is why it is written here rather than left to the pipeline.
 
 ### Check GitHub before you start
@@ -203,6 +203,12 @@ monthly allowance; public repos are unmetered. When you touch a workflow, three 
   one only when the axis genuinely catches something.
 - **A superseded run keeps billing until cancelled.** Every workflow needs a `concurrency` group
   with `cancel-in-progress: true`.
+
+**Actions run only for release PRs.** An app's `tests.yml` runs on `pull_request: branches: [main]`,
+on `push: branches: [main]` only where a deploy workflow waits on `tests` through `workflow_run`, and
+on `workflow_dispatch` so anyone can run it by hand on a branch
+(`gh workflow run tests.yml --ref <branch>`). No triggers on `dev`, and no `schedule`. A pull request
+into `dev` is checked by a local run instead, and a risky one also gets one run by hand.
 
 Also cheap and worth doing: `paths-ignore` for documentation-only paths, and caching composer
 and npm. Never add `paths-ignore` for a path the test suite actually asserts on.

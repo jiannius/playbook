@@ -25,14 +25,17 @@ name: jiannius laravel ci
 # Before adding a job here, check it is worth a whole minute of the monthly
 # allowance on every repo that calls this.
 #
+# TRIGGERS. The caller runs on pull_request into main, workflow_dispatch, and
+# push to main only where a deploy waits on it: never on dev, never `schedule`.
+#
 # LEAN PULL REQUESTS. Pull requests are pushed to far more often than they
 # merge, so on one measured repo they were 68% of all CI minutes. With
 # `full-suite-on-pr: false`, a pull_request run does only the secret scan and
 # the dependency audit. Neither needs `composer install`, npm or the database,
 # so the run finishes in well under a minute. Everything else — style,
 # migrations, tests, playbook:check — is skipped, and runs on push instead.
-# That only holds if the caller also triggers on `push` to its integration
-# branch. Without it, merged code is never tested until it reaches main.
+# Under the trigger rule above the only automatic pull request run is the
+# release PR, which should run everything, so leave `full-suite-on-pr` at true.
 #
 # FASTER SUITES. Two opt-in speedups, both OFF by default so a caller that
 # sets neither runs exactly what it ran before:
@@ -153,7 +156,7 @@ on:
         description: >-
           Run the whole suite on pull_request events. Set false to run only the
           secret scan and dependency audit on PRs — see LEAN PULL REQUESTS in
-          this file's header, including the `push` trigger it requires.
+          this file's header for why to leave it true.
         type: boolean
         default: true
       apt-packages:

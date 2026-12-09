@@ -11,6 +11,41 @@ allow `0.6.0`. A minor release means raising the constraint. A patch release arr
 
 Upgrading across several minors? Do each minor's **Upgrading** steps in order, oldest first.
 
+## v0.7.6 — 2026-12-09
+
+### Changed
+
+- **GitHub Actions run only for release PRs.** Private repos meter against the free monthly
+  allowance, and CI on every pull request into `dev`, and every push to one, used it up. An app's
+  `tests.yml` now runs on `pull_request` into `main`, on `push` to `main` only where a deploy workflow
+  waits on `tests` through `workflow_run`, and on `workflow_dispatch`. No triggers on `dev`, and no
+  `schedule`. The trade-off: a break that only shows on GitHub's runner surfaces at the release PR,
+  not on its own pull request.
+- **A pull request into `dev` is checked by a local run** on a clean checkout of its final head: the
+  full suite, `pint --test`, `migrate:fresh --seed`, `playbook:check`, `composer audit --locked`, and
+  `npm run build` where assets are built. The self-check records "CI: none for PRs into dev — full
+  suite green locally at `<sha>`, N tests". A pull request into `main`, or in a repo without `dev`,
+  still waits for green CI, and the out-of-credit fallback is unchanged.
+- **A risky pull request into `dev` also gets one GitHub run, started by hand** with
+  `gh workflow run tests.yml --ref <branch>`: one that changes `composer.lock`, `package-lock.json`, a
+  migration, `config/`, a workflow under `.github/`, or the PHP or Node version. The docs-only or
+  config-only skip of the self-check no longer covers such a pull request.
+- `pr-reviewer` reports a pull request into `dev` as "none (PR into dev)", and reports a risky one
+  with no by-hand run on its head, without making the verdict "request changes" for that alone.
+- The adoption docs no longer recommend `full-suite-on-pr: false`: it would make the release pull
+  request skip the suite. The input itself is unchanged.
+
+### Upgrading
+
+1. `composer update jiannius/playbook`, then `php artisan boost:update`, and commit the result.
+2. Change the `on:` block of `.github/workflows/tests.yml` to the one in
+   [`docs/adopting.md`](docs/adopting.md#5-call-the-shared-ci). Keep `name: tests`. Drop
+   `full-suite-on-pr: false` if you set it.
+3. If a deploy workflow waits on `tests` through `workflow_run`, check that it filters to
+   `branches: [main]`, or a run started by hand on another branch could trigger it.
+4. `gh workflow run` works only once `workflow_dispatch` is on the repo's default branch.
+5. Restart Claude Code once.
+
 ## v0.7.5 — 2026-12-03
 
 ### Added

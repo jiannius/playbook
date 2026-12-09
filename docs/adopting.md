@@ -178,14 +178,19 @@ Replace the body of your test workflow with a call. Keep the **file name and the
 anything keys off them — `workflow_run: workflows: [tests]` matches a workflow's *name*, so renaming
 it silently stops whatever it triggers, deploys included.
 
+**Actions run only for release PRs**, so the triggers are fixed: no `dev`, and no `schedule`. A pull
+request into `dev` is checked by a local run, and a risky one also gets one run started by hand
+(`self-check.md` has the list).
+
 ```yaml
 name: tests
 
 on:
-  push:
-    branches: [main]
   pull_request:
-    branches: [dev, main]
+    branches: [main]
+  push:
+    branches: [main]   # only where a deploy workflow waits on `tests` through `workflow_run`; otherwise drop it
+  workflow_dispatch:   # by hand on a branch: gh workflow run tests.yml --ref <branch>
 
 jobs:
   ci:
@@ -195,7 +200,6 @@ jobs:
       browser-tests: true    # only if tests/Browser exists
       check-audit: false     # only while clearing existing advisories — with an issue to come back
       # apt-packages: poppler-utils  # only if tests shell out to a system binary the runner lacks
-      # full-suite-on-pr: false  # short on CI minutes? read the next section before setting this
       # parallel: true  # faster suite, but PHP warnings become failures — read the next section first
       # opcache: true  # enable opcache for the CLI; about 13% off one app's suite, no behaviour change
     secrets: inherit
@@ -207,32 +211,11 @@ on, and a 30-minute job timeout. Full input list is in the [workflow's own heade
 
 ### Short on CI minutes?
 
-Pull requests get pushed to far more often than they merge. Set `full-suite-on-pr: false` and a PR
-runs only the secret scan and dependency audit, in under a minute.
+The triggers above are the saving: nothing runs on a pull request into `dev`. Leave
+`full-suite-on-pr` at its default, `true`. Setting it to `false` would make the release PR, the one
+automatic full run, skip the suite.
 
-**This is one change, not two settings** — setting the input without the trigger below leaves
-merged code untested until it reaches `main`:
-
-- Set `with: full-suite-on-pr: false`.
-- Add `dev` to the `push` branches. The full suite then runs once per merge, instead of never
-  running until the release reaches `main`. A failure now shows up after the merge, not before it.
-
-```yaml
-on:
-  push:
-    branches: [dev, main]
-  pull_request:
-    branches: [dev, main]   # keep main: it is what turns the base-branch guard red on a mis-aimed PR
-
-jobs:
-  ci:
-    uses: jiannius/playbook/.github/workflows/laravel-ci.yml@v0
-    with:
-      full-suite-on-pr: false
-    secrets: inherit
-```
-
-Two more opt-in speedups, both off by default:
+Two opt-in speedups, both off by default:
 
 - `parallel: true` runs `pest --parallel`, one process per CPU (`processes: N` to override).
   Each process gets its own database, `<db>_test_N`, which works because CI connects as MySQL
@@ -250,6 +233,10 @@ job costs a whole billed minute to repeat it.
 Before you push, run `vendor/bin/pint --test`. An old lint workflow often runs plain `pint`, which
 rewrites files and never fails, so the app may carry style debt that the shared CI's `pint --test`
 step turns into a red first PR. Fix it in a commit of its own.
+
+A PR into `main` starts a run by itself. A PR into `dev` starts none: start one by hand with
+`gh workflow run tests.yml --ref <branch>`. GitHub accepts that only once `workflow_dispatch` is in
+`tests.yml` on the repo's default branch, so until then the first run is the release PR's.
 
 The run should show these, in this order:
 

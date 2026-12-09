@@ -175,7 +175,7 @@ in CI rather than in a written rule.**
 
 | Check | Replaces the rule | Notes |
 |---|---|---|
-| `migrate:fresh --seed` on every PR | "whoever merges second must test the combined schema" | Needs a `services:` database in the job |
+| `migrate:fresh --seed` on every CI run | "whoever merges second must test the combined schema" | Needs a `services:` database in the job |
 | PR base branch is `dev` | "branch off dev" | One `if: github.base_ref != 'dev'` guard |
 | Branch is current with `dev` | "pull dev daily" | GitHub branch protection setting — no code at all |
 | `gitleaks` on the tracked tree | "never commit a secret" | Runs **first**, and `--redact` so a finding is not reprinted into a log more people can read |
@@ -219,11 +219,25 @@ Five files in `.github/workflows/`. Consumers **call** them, never copy them.
 | `claude.yml` | `workflow_call` | Claude on a subscription token: reviews each PR when it opens, answers `@claude`. Skips green without the token. playbook runs it on itself via `dogfood-claude.yml` |
 
 ```yaml
+name: tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]   # only where a deploy workflow waits on `tests` through `workflow_run`; otherwise drop it
+  workflow_dispatch:   # by hand on a branch: gh workflow run tests.yml --ref <branch>
+
 jobs:
   ci:
     uses: jiannius/playbook/.github/workflows/laravel-ci.yml@v0
     secrets: inherit
 ```
+
+**Actions run only for release PRs** (no triggers on `dev`, no `schedule`). Private repos meter
+against the free allowance, and every pull request already gets a full local run on its final head
+before it merges. The trade-off, accepted: a break that only shows on GitHub's runner surfaces at the
+release PR, except on a risky pull request into `dev`, which gets one run started by hand.
 
 **Keep the calling file's `name:` when replacing an existing workflow.** A `workflow_run` trigger
 matches on the *name* of the workflow that ran, not its filename. An app whose `deploy.yml` says
@@ -585,7 +599,7 @@ project rather than as a clash.
 agent takes which task. There is no `AGENTS.md` version and no agent set for other tools; see the
 exception recorded under "Settled". It also carries one paragraph for after a QA report: when the report ends with `UI changes: yes — N after screenshots in <dir>, manifest <file> (M new screens)`, the main session asks once, "This involves UI changes — review it?", before starting `jiannius-ui-review`; with a coordinator running, the coordinator decides instead and the person is not asked. That lives in the rule, not the skill, because the rule is always loaded and the skill is not.
 
-**The self-check rule is Claude-only too.** `.claude/rules/playbook/self-check.md` is the short form of `jiannius-dev` step 8: every pull request gets `pr-reviewer`, `qa-tester` when it touches the UI, green CI and a `## Self-check` section in its description before anyone is told it is ready. It is a rule rather than only a skill because the rule is always loaded and the skill is not, and a skill that does not load is how the self-check got skipped. Task agents report back instead of running it. There is no CI check for it yet; this is the rule alone, to see how it goes.
+**The self-check rule is Claude-only too.** `.claude/rules/playbook/self-check.md` is the short form of `jiannius-dev` step 8: every pull request gets `pr-reviewer`, `qa-tester` when it touches the UI, a green build (CI on a PR into `main`; a local run on a PR into `dev`, plus one run by hand when it is risky) and a `## Self-check` section in its description before anyone is told it is ready. It is a rule rather than only a skill because the rule is always loaded and the skill is not, and a skill that does not load is how the self-check got skipped. Task agents report back instead of running it. There is no CI check for it yet; this is the rule alone, to see how it goes.
 
 **The coordinator rule is Claude-only too, and optional in use.** `.claude/rules/playbook/coordinator.md` is for a repo session that has a coordinator session, found with `ListAgents` as the one session named `coordinator` or starting `coordinator-`. With none, or more than one, it says to ask and report to the person, as before. A coordinator message assigns work; it is never the person's consent. The rule also says who merges what: agents push only feature branches, the coordinator merges a PR into `dev` once the self-check is clean, the run gate is clear and QA has passed, and only a person merges into `main`.
 
