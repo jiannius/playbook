@@ -70,19 +70,24 @@ already in context from the guidelines block.
      coordinator decides instead of asking you.
    - **Check the build. GitHub Actions run only for release PRs**, so where the PR goes decides
      how.
-   - **A PR into `dev`: no CI runs.** Run what CI would run, locally on a clean checkout of the
+   - **A PR into `dev`: no CI runs.** First merge the latest `dev` into the branch and push, so the
+     run tests what `dev` will become. Then run what CI would run, locally on a clean checkout of the
      PR's final head (its own worktree and `DB_DATABASE`, on MySQL when CI uses it): the full
-     suite, `vendor/bin/pint --test`, `migrate:fresh --seed`, `php artisan playbook:check` and
-     `composer audit --locked`, plus `npm run build` if the repo builds assets and a `gitleaks`
+     suite, `vendor/bin/pint --test`, `migrate:fresh --seed`, `php artisan playbook:check`
+     (`vendor/bin/testbench playbook:check` in a package) and `composer audit --locked`, plus `npm run build` if the repo builds assets and a `gitleaks`
      scan if you have it. A push after the run means running it again on the new head. If a check
      did run on the PR, it must be green too.
    - **A risky PR into `dev` also gets one GitHub run, started by hand on its final head.** Risky
      means it changes `composer.lock`, `package-lock.json`, a migration, `config/`, a workflow
-     under `.github/`, or the PHP or Node version. Run `gh workflow run tests.yml --ref <branch>`,
-     then `gh run watch <run-id> --exit-status`
-     (`gh run list --workflow tests.yml --branch <branch> --event workflow_dispatch` gives the id).
-     It catches what the Mac can't: Linux's case-sensitive file names, and the CI's PHP and MySQL
-     versions. Record it as "CI (by hand, risky PR) green at `<sha>`".
+     under `.github/`, or the PHP or Node version. Run `gh workflow run tests.yml --ref <branch>`
+     (the repo's own test workflow, if it has another name). Get the id with
+     `gh run list --workflow tests.yml --commit <sha> --event workflow_dispatch`, asking again until
+     a run for that head shows, then `gh run watch <run-id> --exit-status`. It catches what the Mac
+     can't: Linux's case-sensitive file names, and the CI's PHP and MySQL versions. Record it as
+     "CI (by hand, risky PR) green at `<sha>`". A green run GitHub already made on that head counts
+     too. If GitHub refuses to start one (`workflow_dispatch` is not yet on the default branch or on
+     yours), don't call it green: record "CI by hand: not possible — <reason>" and tell whoever
+     merges.
    - **A PR into `main`** (and any PR in a repo without `dev`): **wait for CI to go green** on the
      PR head: `gh pr checks <n> --watch`. If a check is red, fix it, push, and wait again.
    - Don't write the `Self-check` record while any check is pending or red.
@@ -131,7 +136,7 @@ already in context from the guidelines block.
 
 If you changed anything that affects how the guidelines are delivered — a new package, a Boost
 config change, an edit to `jiannius/playbook` itself — run `php artisan playbook:check` before
-pushing. CI runs it and fails the build when the agent files are stale; the fix is
+pushing. CI runs it too, from the release PR on, and fails the build when the agent files are stale; the fix is
 `php artisan boost:update` and commit the result.
 
 ## Working alongside another branch

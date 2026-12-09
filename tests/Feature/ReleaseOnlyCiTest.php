@@ -35,12 +35,23 @@ it('checks a pull request into dev with a local run', function (string $path) {
         ->toContain('CI: none for PRs into dev — full suite green locally at `<sha>`, N tests');
 })->with('self-check texts');
 
+it('merges the latest dev into the branch before the final local run', function (string $path) {
+    expect(unwrapped($path))->toContain('First merge the latest `dev` into the branch and push, so the run tests what `dev` will become.');
+})->with('self-check texts');
+
 it('gives a risky pull request into dev one GitHub run by hand', function (string $path) {
     expect(unwrapped($path))
         ->toContain(RISKY_LIST)
         ->toContain('gh workflow run tests.yml --ref <branch>')
         ->toContain('gh run watch <run-id> --exit-status')
         ->toContain('CI (by hand, risky PR) green at `<sha>`');
+})->with('self-check texts');
+
+it('takes the by-hand run id from the head being checked, never the newest on the branch', function (string $path) {
+    expect(unwrapped($path))
+        ->toContain('gh run list --workflow tests.yml --commit <sha> --event workflow_dispatch')
+        ->not->toContain('--branch <branch> --event workflow_dispatch')
+        ->toContain('CI by hand: not possible — <reason>');
 })->with('self-check texts');
 
 it('does not let the docs or config skip cover a risky pull request', function (string $path) {

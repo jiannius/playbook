@@ -211,7 +211,7 @@ on, and a 30-minute job timeout. Full input list is in the [workflow's own heade
 
 ### Short on CI minutes?
 
-The triggers above are the saving: nothing runs on a pull request into `dev`. Leave
+The triggers above are the saving: `tests.yml` runs nothing on a pull request into `dev`. Leave
 `full-suite-on-pr` at its default, `true`. Setting it to `false` would make the release PR, the one
 automatic full run, skip the suite.
 
@@ -257,7 +257,8 @@ Two failures that are not what they look like:
 
 - **The base-ref guard failing on a correctly-targeted PR.** `github.base_ref` comes from the event
   payload, so retargeting a PR produces no new run and the old one keeps reporting the base it was
-  created with. Re-running replays the same payload. Push a commit, or close and reopen.
+  created with. Re-running replays the same payload. Push a commit, or close and reopen. For a PR
+  retargeted to `dev`, push a commit: nothing runs on it, so the new head carries no red check.
 - **A job that dies in about two seconds having run no steps.** That is GitHub Actions billing on a
   private repo, not your code. Check the run annotation.
 
@@ -342,7 +343,7 @@ The task agents are on for every repo with Claude Code enabled. Three ways to ch
   uninstall them.
 - None of these steps adds a `post-update-cmd` script, so a `composer update` re-runs `boost:update`
   only in an app that already has one (the app skeleton does). Otherwise run `php artisan boost:update`
-  after a `composer update` and commit the result. CI catches it when you forget.
+  after a `composer update` and commit the result. CI catches it when you forget, at the release PR at the latest.
 - Anything you turned off in step 5 (`check-audit`, `check-secrets`) is a note to come back, not a
   decision. Put it in an issue.
 - A UI review keeps its screenshots in `storage/app/ui-review/`. Laravel's default `storage/app/.gitignore` ignores it; `git check-ignore storage/app/ui-review/x.png` prints the path when it does.

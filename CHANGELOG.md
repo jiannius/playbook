@@ -20,7 +20,10 @@ Upgrading across several minors? Do each minor's **Upgrading** steps in order, o
   `tests.yml` now runs on `pull_request` into `main`, on `push` to `main` only where a deploy workflow
   waits on `tests` through `workflow_run`, and on `workflow_dispatch`. No triggers on `dev`, and no
   `schedule`. The trade-off: a break that only shows on GitHub's runner surfaces at the release PR,
-  not on its own pull request.
+  not on its own pull request. So does a break between two pull requests, such as migration order:
+  a local run of the branch head alone would miss it. So the self-check merges the latest `dev` into
+  the branch and pushes before the final run, which narrows that gap. `claude.yml`, where turned on,
+  is unchanged.
 - **A pull request into `dev` is checked by a local run** on a clean checkout of its final head: the
   full suite, `pint --test`, `migrate:fresh --seed`, `playbook:check`, `composer audit --locked`, and
   `npm run build` where assets are built. The self-check records "CI: none for PRs into dev — full
@@ -44,7 +47,9 @@ Upgrading across several minors? Do each minor's **Upgrading** steps in order, o
 3. If a deploy workflow waits on `tests` through `workflow_run`, check that it filters to
    `branches: [main]`, or a run started by hand on another branch could trigger it.
 4. `gh workflow run` works only once `workflow_dispatch` is on the repo's default branch.
-5. Restart Claude Code once.
+5. If branch protection on `dev` requires a status check, remove it, or every pull request waits for
+   a run that never starts.
+6. Restart Claude Code once.
 
 ## v0.7.5 — 2026-12-03
 

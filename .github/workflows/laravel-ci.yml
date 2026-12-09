@@ -33,7 +33,7 @@ name: jiannius laravel ci
 # `full-suite-on-pr: false`, a pull_request run does only the secret scan and
 # the dependency audit. Neither needs `composer install`, npm or the database,
 # so the run finishes in well under a minute. Everything else — style,
-# migrations, tests, playbook:check — is skipped, and runs on push instead.
+# migrations, tests, playbook:check — is skipped, and left to a push run.
 # Under the trigger rule above the only automatic pull request run is the
 # release PR, which should run everything, so leave `full-suite-on-pr` at true.
 #

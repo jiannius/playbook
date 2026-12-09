@@ -206,6 +206,10 @@ Stated as a rule, that is something people forget. Stated as a CI job it cannot 
 because CI always starts from an empty database and runs the whole set in order. Rung 5 beats
 rung 1 whenever the check is mechanisable — see "The enforcement ladder".
 
+Since Actions run only for release PRs (below), CI sees the combined set at the release pull request.
+The self-check merges the latest `dev` into the branch before the local run on a pull request into
+`dev`, so that run tests what `dev` will become.
+
 ### 1c. The workflows, as built
 
 Five files in `.github/workflows/`. Consumers **call** them, never copy them.
