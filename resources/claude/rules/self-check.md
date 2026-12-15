@@ -13,19 +13,19 @@ For a PR into `dev`, first merge the latest `dev` into the branch and push, so t
    - **Into `main`** (and any PR in a repo without `dev`): wait for CI to go green: `gh pr checks <n> --watch`. If it is red, fix it, push and wait again.
 
    If every job of a run failed in about two seconds with no steps run, and the run's annotation names the billing state (`gh run view <run-id>` shows both), the repo is out of GitHub Actions credit, which is not a red build. Run what CI would have run, locally on a clean checkout of the PR head, the same steps as for a PR into `dev` above. Don't wait for the monthly credit to reset. A push after the local run means running it again on the new head. If the credit is back before a PR into `main` merges, re-run CI on the current head and wait for green.
-4. Add a `## Self-check` section to the PR **description**, not a comment: the reviewer's verdict and requirement check, the QA result or "n/a — no UI", the build result, and whether you checked it by hand. The build result is "CI green"; or "CI: none for PRs into dev — full suite green locally at `<sha>`, N tests", plus "CI (by hand, risky PR) green at `<sha>`" for a risky one; or "CI out of credit — full suite green locally at `<sha>`, N tests". A by-hand run GitHub refused is recorded as "CI by hand: not possible — <reason>".
-
-## Re-checks: after the first full pass, look only at what changed
-
-The first pass runs steps 1 to 4 in full. After that, a push or a merge of `dev` does not start over:
-
-- **After a fix commit** on a PR that already had a review and QA: `pr-reviewer` reviews only the new commits, against the last reviewed head (a delta review), and its run gate for the new head comes from that. `qa-tester` re-tests only the flows the fix touches, plus the ones that failed.
-- **After merging `dev` with no conflicts:** no re-review and no re-QA. `pr-reviewer` re-issues the run gate for the new head with a quick check that the merge brought no conflicts and changed none of the files the PR itself changed in the run-gate groups. While working, run only the tests the merge touched.
-- **After merging `dev` with conflicts:** a delta review of the resolved files only.
-- **A wording-only change** (labels, translations, copy, with no layout change) needs no QA, only the review.
-
-What does not get lighter: the full suite and the other checks of step 3 run once, on the PR's final head, before it is called ready. That run is what catches a clean merge of `dev` that still breaks behaviour. The by-hand GitHub run for a risky PR, QA the first time a PR touches the UI, and the person's own yes on a `hold` gate stay as they are. In the `## Self-check` section, say which head had the full review and QA and which re-checks were delta.
+4. Add a `## Self-check` section to the PR **description**, not a comment: the reviewer's verdict and requirement check, the QA result or "n/a — no UI", the build result, and whether you checked it by hand, plus which head had the full review and QA and which re-checks were delta. The build result is "CI green"; or "CI: none for PRs into dev — full suite green locally at `<sha>`, N tests", plus "CI (by hand, risky PR) green at `<sha>`" for a risky one; or "CI out of credit — full suite green locally at `<sha>`, N tests". A by-hand run GitHub refused is recorded as "CI by hand: not possible — <reason>".
 
 A PR without that section is not ready. Skip the self-check only for a docs-only or config-only PR, or for the release PR (the integration branch into `main`). The docs-only or config-only skip never covers a PR into `dev` that changes a file on the risky list in step 3 (`config/` is on it, so a PR that touches it is not config-only): that PR gets the self-check, its by-hand GitHub run included. The full steps are in `jiannius-dev`, step 8.
 
 If you are a task agent (`pr-fixer`, `plan-executor` and so on), do not run the self-check yourself: report back, and the main session runs it.
+
+## Re-checks: after the first full pass, look only at what changed
+
+The first pass runs steps 1 to 4 in full. After that, a push or a merge of `dev` does not start over. Give `pr-reviewer` the last reviewed head's SHA, and `qa-tester` the last tested head and the flows that failed, and say it is a re-test; without them each does a full pass.
+
+- **After a fix commit** on a PR that already had a review and QA: `pr-reviewer` reviews only the new commits, against the last reviewed head (a delta review), and its run gate for the new head comes from that. `qa-tester` re-tests only the flows the fix touches, plus the ones that failed.
+- **After merging `dev` with no conflicts:** no re-review and no re-QA. `pr-reviewer` re-issues the run gate for the new head with a quick check that the merge brought no conflicts and changed none of the files the PR itself changed in the run-gate groups. While working, run only the tests the merge touched.
+- **After merging `dev` with conflicts:** a delta review of the resolved files only.
+- **A later change that is wording only** (labels, translations, copy, with no layout change) needs no QA, only the review.
+
+What does not get lighter: the full suite and the other checks of step 3 run on the PR's final head, the last push before it is called ready, not on every push; a push after that run means running it again. That run is what catches a clean merge of `dev` that still breaks behaviour. The by-hand GitHub run for a risky PR, QA the first time a PR touches the UI, and the person's own yes on a `hold` gate stay as they are.
