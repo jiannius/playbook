@@ -57,7 +57,7 @@ already in context from the guidelines block.
 5. Run **`npm run build`** when you add Tailwind classes or JS (hashed assets won't render otherwise).
 6. Commit using **Conventional Commits**.
 7. Open a **`feature → dev` PR** and **link the issue**.
-8. **Check it yourself before anyone else does.** For a PR into `dev`, first merge the latest `dev` into the branch and push, so the review, the run gate and the local run all see what `dev` will become; if `dev` moves before you finish, merge again and start over. Skip this for a PR that only touches docs or
+8. **Check it yourself before anyone else does.** For a PR into `dev`, first merge the latest `dev` into the branch and push, so the review, the run gate and the local run all see what `dev` will become; if `dev` moves before you finish, merge again and re-check as under *Re-checks* below. Skip this for a PR that only touches docs or
    config, and for the release PR (the integration branch into `main`). The docs or config skip
    never covers a PR into `dev` that changes a file on the risky list below (`config/` is on it). The always-on rule
    `self-check.md` is the short form of this step.
@@ -91,6 +91,24 @@ already in context from the guidelines block.
    - **A PR into `main`** (and any PR in a repo without `dev`): **wait for CI to go green** on the
      PR head: `gh pr checks <n> --watch`. If a check is red, fix it, push, and wait again.
    - Don't write the `Self-check` record while any check is pending or red.
+   - **Re-checks: after the first full pass, look only at what changed.** A push or a merge of
+     `dev` does not start steps 1 to 3 over.
+     - *After a fix commit* on a PR that already had a review and QA: run `pr-reviewer` as a delta
+       review of the new commits against the last reviewed head (tell it that head's SHA); its run
+       gate for the new head comes from that. Run `qa-tester` on only the flows the fix touches,
+       plus the ones that failed.
+     - *After merging `dev` with no conflicts:* no re-review and no re-QA. Ask `pr-reviewer` for a
+       merge check: it confirms the merge brought no conflicts and changed none of the files the
+       PR itself changed in the run-gate groups, and re-issues the run gate for the new head. While
+       working, run only the tests the merge touched.
+     - *After merging `dev` with conflicts:* a delta review of the resolved files only.
+     - *A wording-only change* (labels, translations, copy, with no layout change) needs no QA,
+       only the review.
+     - **What does not get lighter:** one full suite plus `pint --test`, `migrate:fresh --seed`,
+       `playbook:check` and `composer audit --locked` on the PR's final head before it is called
+       ready; the by-hand GitHub run for a risky PR; QA the first time a PR touches the UI; and the
+       person's own yes on a `hold` gate. The full suite on the final head is what catches a clean
+       merge of `dev` that still breaks behaviour.
    - **If the repo is out of GitHub Actions credit**, CI can't go green. The tell: every job
      failed in about two seconds with no steps run and no log, and the run's annotation names the
      billing state; `gh run view <run-id>` shows both. A fast failure without that annotation is a
@@ -105,7 +123,7 @@ already in context from the guidelines block.
      and at phone width.
    - **Record the results last, in the PR description** (not a comment), under a `## Self-check`
      heading: the `pr-reviewer` verdict and its requirement check, the `qa-tester` result (or
-     "n/a — no UI"), the build result, and whether you checked it by hand. The build result is
+     "n/a — no UI"), the build result, and whether you checked it by hand, and which head had the full review and QA and which re-checks were delta. The build result is
      "CI green"; or "CI: none for PRs into dev — full suite green locally at `<sha>`, N tests",
      plus "CI (by hand, risky PR) green at `<sha>`" for a risky one; or
      "CI out of credit — full suite green locally at `<sha>`, N tests". A by-hand run GitHub
