@@ -112,11 +112,12 @@ already in context from the guidelines block.
        own yes on a `hold` gate. The full suite on the final head is what catches a clean merge of
        `dev` that still breaks behaviour.
      - **The person's yes on a `hold` gate carries over to a later head** when every held file is
-       byte-for-byte unchanged (the same git blob) since the head they approved; a changed held
-       file, or a newly held file, asks again. Give `pr-reviewer` the head the person approved and
-       the held files. Its report says whether the yes carries over and at which head it was
-       given; you then tell `qa-tester` `"the person approved running <files> at <sha>, carried
-       over from <approved sha>"`, with `<sha>` the PR's current head.
+       byte-for-byte unchanged (the same git tree entry, mode and blob) since the head they
+       approved; a changed held file, or a newly held file, asks again. Give `pr-reviewer` the head
+       the person approved and the held files. Its report says whether the yes carries over and at
+       which head it was given; you then tell `qa-tester`
+       `"the person approved running <files> at <sha>, carried over from <approved sha>"`, with
+       `<sha>` the PR's current head.
    - **If the repo is out of GitHub Actions credit**, CI can't go green. The tell: every job
      failed in about two seconds with no steps run and no log, and the run's annotation names the
      billing state; `gh run view <run-id>` shows both. A fast failure without that annotation is a

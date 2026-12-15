@@ -87,7 +87,11 @@ it('has the self-check rule wait for a clear gate before anything runs the PR', 
         ->toContain('`Run gate: hold at <sha> — <files>`')
         ->toContain('do not install, build, migrate or serve the PR')
         ->toContain('show the person the files and wait for their own yes (the coordinator\'s does not count)')
-        ->toContain('"the person approved running <files> at <sha>"');
+        ->toContain('"the person approved running <files> at <sha>"')
+        ->toContain('"the person approved running <files> at <sha>, carried over from <approved sha>"');
+
+    expect(runGateText('resources/boost/skills/jiannius-dev/SKILL.md'))
+        ->toContain('"the person approved running <files> at <sha>, carried over from <approved sha>"');
 });
 
 it('renders the guideline that code you did not write runs with your access', function () {
