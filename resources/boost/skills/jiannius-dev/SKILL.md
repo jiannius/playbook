@@ -106,15 +106,17 @@ already in context from the guidelines block.
      - *A later change that is wording only* (labels, translations, copy, with no layout change) needs no QA,
        only the review.
      - **What does not get lighter:** one full suite plus `pint --test`, `migrate:fresh --seed`,
-       `playbook:check` and `composer audit --locked` on the PR's final head, the last push before it
-       is called ready, not on every push (a push after that run means running it again); the by-hand GitHub run for a risky PR; QA the first time a PR touches the UI; and the
-       person's own yes on a `hold` gate. The yes carries over to a later head when every held
-       file is byte-for-byte unchanged (the same git blob) since the head they approved; a changed
-       held file, or a newly held file, asks again. Give `pr-reviewer` the head the person approved
-       and the held files; its report says whether the yes carries over and at which head it was
-       given, and you then tell `qa-tester` "the person approved running <files> at <sha>" as
-       before. The full suite on the final head is what catches a clean
-       merge of `dev` that still breaks behaviour.
+       `playbook:check` and `composer audit --locked` on the PR's final head, the last push before
+       it is called ready, not on every push (a push after that run means running it again); the
+       by-hand GitHub run for a risky PR; QA the first time a PR touches the UI; and the person's
+       own yes on a `hold` gate. The full suite on the final head is what catches a clean merge of
+       `dev` that still breaks behaviour.
+     - **The person's yes on a `hold` gate carries over to a later head** when every held file is
+       byte-for-byte unchanged (the same git blob) since the head they approved; a changed held
+       file, or a newly held file, asks again. Give `pr-reviewer` the head the person approved and
+       the held files. Its report says whether the yes carries over and at which head it was
+       given; you then tell `qa-tester` `"the person approved running <files> at <sha>, carried
+       over from <approved sha>"`, with `<sha>` the PR's current head.
    - **If the repo is out of GitHub Actions credit**, CI can't go green. The tell: every job
      failed in about two seconds with no steps run and no log, and the run's annotation names the
      billing state; `gh run view <run-id>` shows both. A fast failure without that annotation is a
