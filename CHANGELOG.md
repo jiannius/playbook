@@ -11,6 +11,38 @@ allow `0.6.0`. A minor release means raising the constraint. A patch release arr
 
 Upgrading across several minors? Do each minor's **Upgrading** steps in order, oldest first.
 
+## v0.7.7 — 2026-12-15
+
+### Changed
+
+- **The self-check re-checks only what changed.** Weekly usage had grown once a coordinator ran the
+  repos, and the biggest repeat cost was every push, and every merge of `dev`, starting over with a
+  full review, full QA and a full suite. Now the first pass is full and later ones are light:
+  - After a fix commit, `pr-reviewer` reviews only the new commits against the last reviewed head
+    (a delta review) and gives the run gate for the new head from that. `qa-tester` re-tests only the
+    flows the fix touches, plus the ones that failed.
+  - After merging `dev` with no conflicts, there is no re-review and no re-QA. `pr-reviewer` does a
+    quick merge check (no conflicts, none of the PR's own run-gate files changed) and re-issues the run
+    gate. Only the tests the merge touched run while working. With conflicts, a delta review of the
+    resolved files only.
+  - A wording-only change (labels, translations, copy, no layout change) needs the review but no QA.
+  - Unchanged: one full suite, `pint --test`, `migrate:fresh --seed`, `playbook:check` and
+    `composer audit --locked` on the PR's final head before it is called ready (it is what catches a
+    clean merge of `dev` that still breaks behaviour); the by-hand GitHub run for a risky PR; QA the
+    first time a PR touches the UI; and the person's own yes on a `hold` gate.
+  - The person's yes on a `hold` gate carries over to a later head when every held file is
+    byte-for-byte unchanged (the same git tree entry, mode and blob) since the head they approved. A changed held file, or
+    a newly held file, asks again. `pr-reviewer` checks this when given the approved head and files,
+    and its report says which head the yes was given at; the gate line itself is unchanged.
+  - The `## Self-check` section now says which head had the full review and QA and which re-checks
+    were delta.
+  Touches `self-check.md`, `jiannius-dev` step 8, and the `pr-reviewer` and `qa-tester` agents.
+
+### Upgrading
+
+1. `composer update jiannius/playbook`, then `php artisan boost:update`, and commit the result.
+2. Restart Claude Code once.
+
 ## v0.7.6 — 2026-12-09
 
 ### Changed
