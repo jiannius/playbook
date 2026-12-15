@@ -30,6 +30,10 @@ Upgrading across several minors? Do each minor's **Upgrading** steps in order, o
     `composer audit --locked` on the PR's final head before it is called ready (it is what catches a
     clean merge of `dev` that still breaks behaviour); the by-hand GitHub run for a risky PR; QA the
     first time a PR touches the UI; and the person's own yes on a `hold` gate.
+  - The person's yes on a `hold` gate carries over to a later head when every held file is
+    byte-for-byte unchanged (the same git blob) since the head they approved. A changed held file, or
+    a newly held file, asks again. `pr-reviewer` checks this when given the approved head and files,
+    and its report says which head the yes was given at; the gate line itself is unchanged.
   - The `## Self-check` section now says which head had the full review and QA and which re-checks
     were delta.
   Touches `self-check.md`, `jiannius-dev` step 8, and the `pr-reviewer` and `qa-tester` agents.
