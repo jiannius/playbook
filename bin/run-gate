@@ -1,0 +1,388 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/*
+ * The run gate, as far as a list of changed files can take it. Installing or running a pull request
+ * runs its code on this machine, so a PR that changes a file in one of the groups below is read
+ * before that happens. This clears the PRs that change none of them, and names the files of the rest.
+ *
+ *   run-gate <PR number>          the PR, read from GitHub with `gh`
+ *   run-gate <base>...<branch>    a branch with no PR, read with `git`
+ *
+ *   exit 0   Run gate: clear at <sha>
+ *   exit 1   Run gate: needs review at <sha> — <files>
+ *   exit 2   Run gate: hold at <sha or unknown> — run-gate failed: <reason>
+ *
+ * Only exit 0 with the clear line clears. Any doubt is exit 2.
+ *
+ * It reads and nothing else: no checkout, no install, no autoloader, no network beyond `gh`.
+ * Run the base branch's copy, never a PR's: a PR that edits this file must not be cleared by its own.
+ */
+
+/*
+ * The one list of the gate's groups: group => patterns, matched against the case-folded path.
+ * macOS opens `Config/` as `config/`, so case never decides. Too wide costs one read of a file;
+ * too narrow runs code nobody read.
+ */
+const GATE_GROUPS = [
+    'dependency manifests, lockfiles, package sources and registry config' => [
+        '#(^|/)(composer\.(json|lock)|auth\.json)$#D',
+        '#(^|/)(package|package-lock|npm-shrinkwrap|deno)\.jsonc?$#D',
+        '#(^|/)(yarn|bun|deno)\.lockb?$#D',
+        '#(^|/)pnpm-(lock|workspace)\.yaml$#D',
+        '#(^|/)(\.npmrc|\.yarnrc|\.yarnrc\.yml|\.pnpmfile\.c?js|bunfig\.toml|\.gitmodules)$#D',
+        '#(^|/)\.yarn(/|$)#D',
+        '#^(vendor|node_modules)(/|$)#D',
+        '#(^|/)(requirements[^/]*\.txt|pyproject\.toml|poetry\.lock|pipfile(\.lock)?|setup\.(py|cfg)|gemfile(\.lock)?|go\.(mod|sum)|cargo\.(toml|lock))$#D',
+    ],
+    'composer or npm scripts, lifecycle scripts and build config' => [
+        '#(^|/)(dockerfile|containerfile)([.\-][^/]*)?$#D',
+        '#\.(dockerfile|sh|mk)$#D',
+        '#(^|/)(docker-)?compose([.\-][^/]*)?\.ya?ml$#D',
+        '#(^|/)\.?docker(/|$)#D',
+        '#(^|/)(gnu)?makefile$#D',
+        '#(^|/)phpunit[^/]*\.xml(\.[^/]*)?$#D',
+        '#(^|/)(testbench\.yaml|artisan)$#D',
+        '#(^|/)[^/]+\.config\.[cm]?[jt]s$#D',
+        '#(^|/)(webpack\.mix|gulpfile|gruntfile)\.[cm]?[jt]s$#D',
+        '#(^|/)\.(babelrc|postcssrc)(\.[^/]*)?$#D',
+        '#^(bin|scripts)(/|$)#D',
+    ],
+    '.envrc, env files and git hooks' => [
+        '#(^|/)\.env[^/]*(/|$)#D',
+        '#(^|/)\.(husky|githooks)(/|$)#D',
+        '#(^|/)(\.?lefthook[^/]*|\.pre-commit-config\.yaml|captainhook\.json)(/|$)#D',
+    ],
+    'migrations and seeders' => [
+        '#(^|/)(migrations|seeders|seeds)(/|$)#D',
+        '#(^|/)database/(schema|settings)(/|$)#D',
+        '#seeder\.php$#D',
+    ],
+    'CI and agent instructions' => [
+        '#(^|/)\.(github|claude)(/|$)#D',
+        '#(^|/)(\.mcp\.json|claude\.md|claude\.local\.md|agents\.md)$#D',
+    ],
+    'config' => [
+        '#(^|/)config(/|$)#D',
+    ],
+    'service providers and bootstrap' => [
+        '#(^|/)(bootstrap|providers)(/|$)#D',
+        '#serviceprovider\.php$#D',
+    ],
+    'the gate itself' => [
+        '#(^|/)bin/run-gate$#D',
+    ],
+];
+
+/** GitHub's compare lists at most this many files, and says nothing when it left some out. */
+const COMPARE_FILE_CAP = 300;
+
+exit(runGate(array_slice($argv, 1)));
+
+/** @param list<string> $args */
+function runGate(array $args): int
+{
+    // A warning means something was not read as expected, so it ends the run like any other error.
+    set_error_handler(fn (int $level, string $message) => throw new ErrorException($message, 0, $level));
+
+    $head = 'unknown';
+
+    try {
+        if (count($args) !== 1) {
+            throw new RuntimeException('usage: run-gate <PR number> or run-gate <base>...<branch>');
+        }
+
+        $changes = preg_match('/\A[1-9][0-9]*\z/', $args[0]) === 1
+            ? pullRequestChanges($args[0], $head)
+            : branchChanges($args[0], $head);
+
+        $matched = gateMatches($changes);
+        $listed = implode(', ', array_map(quotedPath(...), $matched));
+    } catch (Throwable $e) {
+        echo "Run gate: hold at {$head} — run-gate failed: ".oneLine($e->getMessage())."\n";
+
+        return 2;
+    }
+
+    if ($matched === []) {
+        echo "Run gate: clear at {$head}\n";
+
+        return 0;
+    }
+
+    echo "Run gate: needs review at {$head} — {$listed}\n";
+
+    return 1;
+}
+
+/**
+ * The files of a pull request, from a comparison of two commit ids, so what is listed is what the
+ * sha we print holds. `gh pr diff --name-only` is not used: it names only the new path of a rename.
+ *
+ * @return list<array{string, bool}> path, and whether it is a submodule
+ */
+function pullRequestChanges(string $number, string &$head): array
+{
+    putenv('GH_PROMPT_DISABLED=1');
+    putenv('GH_FORCE_TTY');
+
+    $before = pullRequest($number);
+    $head = $before['head'];
+
+    $comparison = decode(run([
+        'gh', 'api', '--hostname', $before['host'],
+        "repos/{$before['repo']}/compare/{$before['base']}...{$head}?per_page=1",
+    ]));
+
+    $files = $comparison['files'] ?? null;
+
+    if (! is_array($files) || $files === []) {
+        throw new RuntimeException('GitHub listed no changed files');
+    }
+
+    if (count($files) >= COMPARE_FILE_CAP) {
+        throw new RuntimeException('GitHub lists at most '.COMPARE_FILE_CAP.' files, so this list may be cut short');
+    }
+
+    if (count($files) !== $before['files']) {
+        throw new RuntimeException('GitHub listed '.count($files)." files but the PR says {$before['files']}");
+    }
+
+    $changes = [];
+
+    foreach ($files as $file) {
+        $path = $file['filename'] ?? null;
+        $previous = $file['previous_filename'] ?? null;
+
+        if (! is_string($path) || $path === '') {
+            throw new RuntimeException('GitHub listed a file with no name');
+        }
+
+        if (($file['status'] ?? null) === 'renamed' && (! is_string($previous) || $previous === '')) {
+            throw new RuntimeException('GitHub listed a rename with no old name');
+        }
+
+        $submodule = preg_match('/^[+-]Subproject commit /m', (string) ($file['patch'] ?? '')) === 1;
+
+        $changes[] = [$path, $submodule];
+
+        if (is_string($previous) && $previous !== '') {
+            $changes[] = [$previous, $submodule];
+        }
+    }
+
+    $after = pullRequest($number);
+
+    if ($after['head'] !== $head) {
+        throw new RuntimeException("the PR's head moved to {$after['head']} while this ran");
+    }
+
+    if ($after['base'] !== $before['base']) {
+        throw new RuntimeException("the PR's base moved while this ran");
+    }
+
+    return $changes;
+}
+
+/** @return array{head: string, base: string, files: int, host: string, repo: string} */
+function pullRequest(string $number): array
+{
+    $pr = decode(run(['gh', 'pr', 'view', $number, '--json', 'headRefOid,baseRefOid,changedFiles,url']));
+
+    if (! is_int($pr['changedFiles'] ?? null)
+        || preg_match('#\Ahttps://([^/]+)/([^/]+/[^/]+)/pull/[0-9]+\z#', (string) ($pr['url'] ?? ''), $url) !== 1) {
+        throw new RuntimeException('gh pr view did not answer as expected');
+    }
+
+    return [
+        'head' => commitId($pr['headRefOid'] ?? null),
+        'base' => commitId($pr['baseRefOid'] ?? null),
+        'files' => $pr['changedFiles'],
+        'host' => $url[1],
+        'repo' => $url[2],
+    ];
+}
+
+/**
+ * The files of `<base>...<branch>`, read from the trees. `diff-tree` ignores the diff settings that
+ * can hide a file (diff.relative, for one), and with no rename detection a rename is its delete and
+ * its add.
+ *
+ * @return list<array{string, bool}> path, and whether it is a submodule
+ */
+function branchChanges(string $range, string &$head): array
+{
+    $ends = explode('...', $range);
+
+    if (count($ends) !== 2 || $ends[0] === '' || $ends[1] === '' || $ends[0][0] === '-' || $ends[1][0] === '-') {
+        throw new RuntimeException('expected a PR number or <base>...<branch>');
+    }
+
+    [$base, $branch] = $ends;
+
+    $git = ['git', '--no-replace-objects'];
+    $resolve = fn (string $ref): string => commitId(trim(run([...$git, 'rev-parse', '--verify', $ref.'^{commit}'])));
+
+    $head = $resolve($branch);
+
+    // A history with two merge bases gives two diffs. Take both.
+    $mergeBases = array_filter(explode("\n", trim(run([...$git, 'merge-base', '--all', $resolve($base), $head]))));
+
+    if ($mergeBases === []) {
+        throw new RuntimeException('no merge base');
+    }
+
+    $changes = [];
+
+    foreach ($mergeBases as $mergeBase) {
+        $output = run([...$git, 'diff-tree', '-r', '-z', '--no-renames', '--ignore-submodules=none', commitId($mergeBase), $head]);
+
+        if ($output === '') {
+            continue;
+        }
+
+        if (! str_ends_with($output, "\0")) {
+            throw new RuntimeException('git diff-tree output was cut short');
+        }
+
+        $fields = explode("\0", substr($output, 0, -1));
+
+        if (count($fields) % 2 !== 0) {
+            throw new RuntimeException('git diff-tree output was cut short');
+        }
+
+        foreach (array_chunk($fields, 2) as [$meta, $path]) {
+            if (preg_match('/\A:([0-7]{6}) ([0-7]{6}) /', $meta, $modes) !== 1 || $path === '') {
+                throw new RuntimeException('git diff-tree output was not understood');
+            }
+
+            $changes[] = [$path, $modes[1] === '160000' || $modes[2] === '160000'];
+        }
+    }
+
+    if ($changes === []) {
+        throw new RuntimeException('no changed files');
+    }
+
+    if ($resolve($branch) !== $head) {
+        throw new RuntimeException('the branch moved while this ran');
+    }
+
+    return $changes;
+}
+
+/**
+ * The changed paths that fall in a group. A submodule is a dependency, whatever its path.
+ *
+ * @param  list<array{string, bool}>  $changes
+ * @return list<string>
+ */
+function gateMatches(array $changes): array
+{
+    $matched = [];
+
+    foreach ($changes as [$path, $submodule]) {
+        if ($submodule || inGate($path)) {
+            $matched[$path] = $path;
+        }
+    }
+
+    sort($matched, SORT_STRING);
+
+    return $matched;
+}
+
+function inGate(string $path): bool
+{
+    $folded = mb_convert_case($path, MB_CASE_FOLD, 'UTF-8');
+
+    foreach (GATE_GROUPS as $patterns) {
+        foreach ($patterns as $pattern) {
+            $found = preg_match($pattern, $folded);
+
+            if ($found === false) {
+                throw new RuntimeException('a path could not be matched');
+            }
+
+            if ($found === 1) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+/**
+ * A plain path as it is; anything else as a JSON string, so a space, a quote or a line break in a
+ * name cannot break the line. The colon is escaped too, so no name can spell a second gate line.
+ */
+function quotedPath(string $path): string
+{
+    if (preg_match('#\A[A-Za-z0-9_./@+=\-]+\z#', $path) === 1) {
+        return $path;
+    }
+
+    $json = json_encode($path, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
+
+    return str_replace(':', '\u003a', $json);
+}
+
+/** An error message fit to sit on the gate line. */
+function oneLine(string $message): string
+{
+    $line = trim((string) preg_replace('/[^\x21-\x7e]+/', ' ', $message));
+
+    return substr((string) preg_replace('/run gate:/i', 'run gate -', $line), 0, 300);
+}
+
+function commitId(mixed $value): string
+{
+    if (! is_string($value) || preg_match('/\A[0-9a-f]{40}([0-9a-f]{24})?\z/', $value) !== 1) {
+        throw new RuntimeException('did not get a full commit id');
+    }
+
+    return $value;
+}
+
+/** @return array<string, mixed> */
+function decode(string $json): array
+{
+    $value = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+
+    if (! is_array($value)) {
+        throw new RuntimeException('gh did not answer with an object');
+    }
+
+    return $value;
+}
+
+/**
+ * Run a program with no shell, and return all it wrote. A non-zero exit is an error.
+ *
+ * @param  list<string>  $command
+ */
+function run(array $command): string
+{
+    $errors = tmpfile();
+    $process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => $errors], $pipes);
+
+    if ($process === false) {
+        throw new RuntimeException("could not run {$command[0]}");
+    }
+
+    fclose($pipes[0]);
+    $output = stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+    $status = proc_close($process);
+
+    if ($output === false || $status !== 0) {
+        rewind($errors);
+
+        throw new RuntimeException(implode(' ', array_slice($command, 0, 3))." exited {$status}: ".stream_get_contents($errors));
+    }
+
+    return $output;
+}

@@ -8,26 +8,37 @@ declare(strict_types=1);
  * rule refuse to install, build, migrate or serve a PR without it.
  *
  * The gate only works when every file names the same groups and the same line. The text is the
- * product here, so these tests pin the wording the files must share.
+ * product here, so these tests pin the wording the files must share. The groups themselves are the
+ * list in bin/run-gate, which RunGateScriptTest runs.
  */
 function runGateText(string $relative): string
 {
     return (string) file_get_contents(dirname(__DIR__, 2).'/'.$relative);
 }
 
-function runGateGroups(): string
-{
-    return 'dependencies and lockfiles (including `composer.json` `repositories` and `config.allow-plugins`, and `.npmrc`); composer or npm `scripts`, lifecycle scripts such as `postinstall`, and build config (`Dockerfile`, `Makefile`, `phpunit.xml`); `.envrc` and git hook directories (`.husky/`, `.githooks/`); migrations and seeders; `.github/`, `.claude/`, `.mcp.json`, `CLAUDE.md / AGENTS.md`; `.env.example` and `config/`; service providers and `bootstrap/`';
-}
-
 it('names the same file groups in every file that reads the gate', function () {
     foreach ([
-        'resources/claude/agents/pr-reviewer.md',
         'resources/claude/agents/qa-tester.md',
         'resources/boost/skills/jiannius-qa-tester/SKILL.md',
     ] as $file) {
         expect(runGateText($file))->toContain(runGateGroups());
     }
+});
+
+it('has pr-reviewer run the script from the base checkout, and point to its list of groups', function () {
+    $reviewer = runGateText('resources/claude/agents/pr-reviewer.md');
+
+    expect($reviewer)
+        ->toContain('never from the PR\'s branch or its worktree')
+        ->toContain('/vendor/jiannius/playbook/bin/run-gate" <n>')
+        ->toContain('`f=$(mktemp) && git show origin/<base>:bin/run-gate > "$f" && php "$f" <n>`')
+        ->toContain('The groups are the `GATE_GROUPS` list at the top of the script, the one place they are listed.')
+        ->toContain('read only the listed files')
+        ->toContain('do this step by hand')
+        ->not->toContain(runGateGroups())
+        ->not->toContain('`.githooks/`');
+
+    expect(runGateText('bin/run-gate'))->toContain('const GATE_GROUPS = [')->toContain("'#(^|/)bin/run-gate$#D'");
 });
 
 it('has pr-reviewer end with the gate line, tied to the head sha', function () {
@@ -110,9 +121,15 @@ it('names no person, client or other repo in the files and release notes this ch
 
     expect($release)->toContain('### Upgrading');
 
-    $texts = ['CHANGELOG.md v0.7.0' => $release];
+    $scripted = substr($changelog, (int) strpos($changelog, '## v0.7.8'), strpos($changelog, '## v0.7.7') - strpos($changelog, '## v0.7.8'));
+
+    expect($scripted)->toContain('### Upgrading');
+
+    $texts = ['CHANGELOG.md v0.7.0' => $release, 'CHANGELOG.md v0.7.8' => $scripted];
 
     foreach ([
+        'bin/run-gate',
+        'tests/Feature/RunGateScriptTest.php',
         'resources/boost/guidelines/core.blade.php',
         'resources/boost/skills/jiannius-dev/SKILL.md',
         'resources/boost/skills/jiannius-qa-tester/SKILL.md',

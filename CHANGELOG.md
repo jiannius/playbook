@@ -11,6 +11,25 @@ allow `0.6.0`. A minor release means raising the constraint. A patch release arr
 
 Upgrading across several minors? Do each minor's **Upgrading** steps in order, oldest first.
 
+## v0.7.8 — 2026-12-22
+
+### Changed
+
+- **A script does the run gate's file list.** `pr-reviewer` step 10 was mostly mechanical, and every
+  review and re-check paid for an agent to find that a PR touched no risky file. `bin/run-gate
+  <PR number>` (or `<base>...<branch>`) now does that: with no changed file in a gate group it prints
+  `Run gate: clear at <sha>`; otherwise it names the files and `pr-reviewer` reads only those. On any
+  doubt it holds and the step is done by hand. It runs from the base checkout, never the PR's branch.
+- The groups are listed once, in the script. They are the same groups, spelled out as file names, so
+  some files that were a judgement call are now always read: `vite.config.js` and other `*.config.*`
+  build files, shell scripts, the root `bin/` and `scripts/` folders, compose files and submodules.
+- A renamed or deleted file counts under its old path too.
+
+### Upgrading
+
+1. `composer update jiannius/playbook`, then `php artisan boost:update`, and commit the result.
+2. Restart Claude Code once.
+
 ## v0.7.7 — 2026-12-15
 
 ### Changed
