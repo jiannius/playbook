@@ -46,7 +46,8 @@ it('has pr-reviewer run only a trusted copy of the script, and point to its list
 
 it('has pr-reviewer read a stacked branch against the integration branch, and still read the diff', function () {
     expect(runGateText('resources/claude/agents/pr-reviewer.md'))
-        ->toContain('`git diff origin/dev...<head> --no-renames --name-only`')
+        ->toContain('`git diff origin/dev...<headRefOid> --no-renames --name-only`')
+        ->toContain('an empty list is `hold`, not clear')
         ->toContain('never against a base that is not `dev`, `main` or `master`')
         ->toContain('A `clear` from the script never replaces reading the diff of someone else\'s PR')
         ->toContain('a file that a composer or npm script calls from outside the groups');
