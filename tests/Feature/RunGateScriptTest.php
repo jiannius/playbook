@@ -244,6 +244,11 @@ it('names a file of each gate group', function (string $path) {
     'valet driver' => 'LocalValetDriver.php',
     'valet env' => '.valet-env.php',
     'justfile' => 'justfile',
+    'team rules' => 'resources/team-rules.md',
+    'cursor rules file' => '.cursorrules',
+    'windsurf rules' => '.windsurfrules',
+    'cline rules file' => '.clinerules',
+    'cline rules folder' => '.clinerules/team.md',
     'the script itself' => 'bin/run-gate',
     'the script, in another place' => 'tools/bin/run-gate',
 ]);
