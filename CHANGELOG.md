@@ -16,20 +16,27 @@ Upgrading across several minors? Do each minor's **Upgrading** steps in order, o
 ### Changed
 
 - **A script does the run gate's file list.** `pr-reviewer` step 10 was mostly mechanical, and every
-  review and re-check paid for an agent to find that a PR touched no risky file. `bin/run-gate
+  review and re-check paid for an agent to find that a PR touched no gate file. `bin/run-gate
   <PR number>` (or `<base>...<branch>`) now does that: with no changed file in a gate group it prints
   `Run gate: clear at <sha>`; otherwise it names the files and `pr-reviewer` reads only those. On any
   doubt it holds and the step is done by hand. Only a trusted copy runs, never the PR's.
+- A PR whose base is not `dev`, `main` or `master` holds: installing a stacked branch runs its
+  parent's files, which its own diff does not list. By hand, the step now diffs against the
+  integration branch.
 - The groups are listed once, in the script. They are the same groups, spelled out as file names, so
   some files that were a judgement call are now always read: `vite.config.js` and other `*.config.*`
   build files, shell scripts, the root `bin/` and `scripts/` folders, compose files, patch folders,
-  git hook files and submodules.
+  git hook files, submodules, agent and editor config (`.ai/`, `.cursor/`, `.vscode/`, `boost.json`
+  and the like) and `resources/boost/` and `resources/claude/`.
 - A renamed or deleted file counts under its old path too.
 
 ### Upgrading
 
 1. `composer update jiannius/playbook`, then `php artisan boost:update`, and commit the result.
 2. Restart Claude Code once.
+3. Once the bump is merged, pull in each main clone, on `dev`, `main` or `master`, and run
+   `composer install`. Until then there is no trusted copy of the script, and step 10 treats every
+   changed file as gated.
 
 ## v0.7.7 — 2026-12-15
 

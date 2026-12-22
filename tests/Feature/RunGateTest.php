@@ -44,6 +44,14 @@ it('has pr-reviewer run only a trusted copy of the script, and point to its list
     expect(runGateText('bin/run-gate'))->toContain('const GATE_GROUPS = [')->toContain("'#(^|/)bin/run-gate$#D'");
 });
 
+it('has pr-reviewer read a stacked branch against the integration branch, and still read the diff', function () {
+    expect(runGateText('resources/claude/agents/pr-reviewer.md'))
+        ->toContain('`git diff origin/dev...<head> --no-renames --name-only`')
+        ->toContain('never against a base that is not `dev`, `main` or `master`')
+        ->toContain('A `clear` from the script never replaces reading the diff of someone else\'s PR')
+        ->toContain('a file that a composer or npm script calls from outside the groups');
+});
+
 it('has pr-reviewer end with the gate line, tied to the head sha', function () {
     $reviewer = runGateText('resources/claude/agents/pr-reviewer.md');
 

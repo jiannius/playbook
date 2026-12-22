@@ -120,9 +120,9 @@ function fakeGh(array $fixture): array
     return [$dir, ['PATH' => $dir.PATH_SEPARATOR.getenv('PATH')]];
 }
 
-function prView(int $files, string $head = HEAD_SHA, string $base = BASE_SHA): array
+function prView(int $files, string $head = HEAD_SHA, string $base = BASE_SHA, string $into = 'main'): array
 {
-    return ['headRefOid' => $head, 'baseRefOid' => $base, 'changedFiles' => $files, 'url' => 'https://github.com/example/app/pull/7'];
+    return ['headRefOid' => $head, 'baseRefOid' => $base, 'baseRefName' => $into, 'changedFiles' => $files, 'url' => 'https://github.com/example/app/pull/7'];
 }
 
 /** @param list<string|array<string, string>> $files a name, or a compare API file entry */
@@ -146,6 +146,8 @@ it('clears a branch with no gate file, at the full head sha', function () {
         'resources/views/vendor/mail/header.blade.php' => 'x',
         'app/Services/Configurator.php' => 'x',
         'docs/composer.md' => 'x',
+        'database/factories/OrderFactory.php' => 'x',
+        'resources/views/claude/index.blade.php' => 'x',
     ]);
 
     expect(runGate(['main...feature'], $dir))->toBe([0, 'Run gate: clear at '.gateGit($dir, 'rev-parse', 'feature')."\n"]);
@@ -221,6 +223,27 @@ it('names a file of each gate group', function (string $path) {
     'mise' => 'mise.toml',
     'dashed hook folder' => '.git-hooks/setup',
     'hook file' => 'hooks/pre-commit',
+    'cursor rules' => '.cursor/rules/team.mdc',
+    'vscode tasks' => '.vscode/tasks.json',
+    'idea config' => '.idea/workspace.xml',
+    'boost guidelines' => '.ai/guidelines/team.blade.php',
+    'agents folder' => '.agents/skills/x/SKILL.md',
+    'codex config' => '.codex/config.toml',
+    'gemini settings' => '.gemini/settings.json',
+    'junie guidelines' => '.junie/guidelines.md',
+    'GEMINI.md' => 'GEMINI.md',
+    'opencode config' => 'opencode.json',
+    'boost config' => 'boost.json',
+    'shipped guidelines' => 'resources/boost/guidelines/core.blade.php',
+    'shipped agents' => 'resources/claude/agents/x.md',
+    'testbench dist' => 'testbench.yaml.dist',
+    'testbench example' => 'testbench.yaml.example',
+    'babel json config' => 'babel.config.json',
+    'prettier config' => '.prettierrc.js',
+    'grumphp' => 'grumphp.yml',
+    'valet driver' => 'LocalValetDriver.php',
+    'valet env' => '.valet-env.php',
+    'justfile' => 'justfile',
     'the script itself' => 'bin/run-gate',
     'the script, in another place' => 'tools/bin/run-gate',
 ]);
@@ -297,12 +320,31 @@ it('holds a branch it cannot read', function (string $range, string $reason) {
     expect($exit)->toBe(2)->and($output)->toStartWith('Run gate: hold at ')->toContain(' — run-gate failed: ')->toContain($reason);
 })->with([
     'unknown branch' => ['main...nothing', 'rev-parse'],
-    'unknown base' => ['nothing...feature', 'rev-parse'],
-    'no changed files' => ['feature...feature', 'no changed files'],
+    'unknown base' => ['dev...feature', 'rev-parse'],
+    'no changed files' => ['main...main', 'no changed files'],
     'no common history' => ['main...unrelated', 'merge-base'],
     'two dots' => ['main..feature', 'expected a PR number'],
     'an option for a ref' => ['main...--all', 'expected a PR number'],
 ]);
+
+it('holds a branch whose base is not an integration or default branch', function (string $base) {
+    // A child of a parent that changes a gate file: its own diff is harmless, installing it is not.
+    $dir = gateRepo(['composer.json' => '{}']);
+    gateGit($dir, 'checkout', '-q', '-b', 'child');
+    gateCommit($dir, ['app/Order.php' => 'x']);
+    gateGit($dir, 'branch', 'Main-copy', 'feature');
+
+    $head = gateGit($dir, 'rev-parse', 'child');
+
+    expect(runGate(["{$base}...child"], $dir))->toBe([2, "Run gate: hold at {$head} — run-gate failed: the base {$base} is not dev, main or master\n"]);
+})->with(['feature', 'Main-copy', 'origin/feature', 'refs/heads/feature']);
+
+it('reads a branch against dev, main or master, local or on origin', function (string $base) {
+    $dir = gateRepo(['app/Order.php' => 'x']);
+    gateGit($dir, 'update-ref', str_starts_with($base, 'origin/') ? "refs/remotes/{$base}" : "refs/heads/{$base}", 'main');
+
+    expect(runGate(["{$base}...feature"], $dir))->{0}->toBe(0);
+})->with(['dev', 'main', 'master', 'origin/dev', 'origin/main', 'origin/master']);
 
 it('holds when a tag and a branch share the name', function () {
     $dir = gateRepo(['composer.json' => '{}']);
@@ -322,10 +364,25 @@ it('clears a PR from a comparison of the two commits GitHub named', function () 
 
     // Read-only: it looks at the PR, compares the two commits, and looks at the PR again.
     expect(file($gh.'/calls.log', FILE_IGNORE_NEW_LINES))->toBe([
-        'pr view 7 --json headRefOid,baseRefOid,changedFiles,url',
+        'pr view 7 --json headRefOid,baseRefOid,baseRefName,changedFiles,url',
         'api --hostname github.com repos/example/app/compare/'.BASE_SHA.'...'.HEAD_SHA.'?per_page=1',
-        'pr view 7 --json headRefOid,baseRefOid,changedFiles,url',
+        'pr view 7 --json headRefOid,baseRefOid,baseRefName,changedFiles,url',
     ]);
+});
+
+it('holds a PR stacked on another branch without comparing it', function () {
+    [$gh, $env] = fakeGh(['views' => [prView(1, into: 'parent')], 'compare' => compared(['app/Order.php'])]);
+
+    expect(runGate(['7'], env: $env))->toBe([2, 'Run gate: hold at '.HEAD_SHA." — run-gate failed: the base parent is not dev, main or master\n"]);
+    expect(file($gh.'/calls.log', FILE_IGNORE_NEW_LINES))->toHaveCount(1);
+});
+
+it('reads a PR into dev, main or master', function (string $into) {
+    expect(runGateOnPr(['app/Order.php'], views: [prView(1, into: $into)]))->{0}->toBe(0);
+})->with(['dev', 'main', 'master']);
+
+it('holds a PR whose base branch is only named like a remote one', function () {
+    expect(runGateOnPr(['app/Order.php'], views: [prView(1, into: 'origin/main')]))->{0}->toBe(2);
 });
 
 it('matches both names of a rename GitHub reports', function () {
@@ -394,6 +451,7 @@ it('holds when the PR moves while it runs', function (array $after, string $reas
 })->with([
     'the head' => [prView(1, head: MOVED_SHA), "the PR's head moved to ".MOVED_SHA],
     'the base' => [prView(1, base: MOVED_SHA), "the PR's base moved"],
+    'the base branch' => [prView(1, into: 'dev'), "the PR's base moved"],
 ]);
 
 it('loads nothing from the repo it reads, and ships executable', function () {
