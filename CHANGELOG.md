@@ -19,10 +19,11 @@ Upgrading across several minors? Do each minor's **Upgrading** steps in order, o
   review and re-check paid for an agent to find that a PR touched no risky file. `bin/run-gate
   <PR number>` (or `<base>...<branch>`) now does that: with no changed file in a gate group it prints
   `Run gate: clear at <sha>`; otherwise it names the files and `pr-reviewer` reads only those. On any
-  doubt it holds and the step is done by hand. It runs from the base checkout, never the PR's branch.
+  doubt it holds and the step is done by hand. Only a trusted copy runs, never the PR's.
 - The groups are listed once, in the script. They are the same groups, spelled out as file names, so
   some files that were a judgement call are now always read: `vite.config.js` and other `*.config.*`
-  build files, shell scripts, the root `bin/` and `scripts/` folders, compose files and submodules.
+  build files, shell scripts, the root `bin/` and `scripts/` folders, compose files, patch folders,
+  git hook files and submodules.
 - A renamed or deleted file counts under its old path too.
 
 ### Upgrading

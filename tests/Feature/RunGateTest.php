@@ -25,13 +25,16 @@ it('names the same file groups in every file that reads the gate', function () {
     }
 });
 
-it('has pr-reviewer run the script from the base checkout, and point to its list of groups', function () {
+it('has pr-reviewer run only a trusted copy of the script, and point to its list of groups', function () {
     $reviewer = runGateText('resources/claude/agents/pr-reviewer.md');
 
     expect($reviewer)
-        ->toContain('never from the PR\'s branch or its worktree')
+        ->toContain('Never run one from the PR\'s branch or worktree, or from its base branch')
         ->toContain('/vendor/jiannius/playbook/bin/run-gate" <n>')
-        ->toContain('`f=$(mktemp) && git show origin/<base>:bin/run-gate > "$f" && php "$f" <n>`')
+        ->toContain('only while that clone is on `dev`, `main` or `master`')
+        ->toContain('git show origin/main:bin/run-gate > "$f"')
+        ->not->toContain('git show origin/<base>')
+        ->toContain('With no such copy to read, every changed file is in the groups.')
         ->toContain('The groups are the `GATE_GROUPS` list at the top of the script, the one place they are listed.')
         ->toContain('read only the listed files')
         ->toContain('do this step by hand')

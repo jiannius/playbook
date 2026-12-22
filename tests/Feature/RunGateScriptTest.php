@@ -191,6 +191,36 @@ it('names a file of each gate group', function (string $path) {
     'service provider' => 'app/Providers/AppServiceProvider.php',
     'service provider elsewhere' => 'src/ThingServiceProvider.php',
     'bootstrap' => 'bootstrap/app.php',
+    'pnpm hook file' => '.pnpmfile.mjs',
+    'package manifest, json5' => 'package.json5',
+    'composer local manifest' => 'composer.local.json',
+    'composer patches' => 'composer.patches.json',
+    'patch lock' => 'patches.lock.json',
+    'npm patches' => 'patches/some-pkg+1.0.0.patch',
+    'gradle build' => 'android/build.gradle',
+    'gradle kotlin settings' => 'android/settings.gradle.kts',
+    'gradle wrapper' => 'android/gradle/wrapper/gradle-wrapper.properties',
+    'gradlew' => 'android/gradlew',
+    'pods' => 'ios/App/Podfile',
+    'pubspec' => 'pubspec.yaml',
+    'uv lock' => 'uv.lock',
+    'swift' => 'Package.swift',
+    'maven' => 'pom.xml',
+    'native build' => 'binding.gyp',
+    'native build include' => 'deps/common.gypi',
+    'phpunit bootstrap' => 'tests/bootstrap.php',
+    'vitest workspace' => 'vitest.workspace.ts',
+    'procfile' => 'Procfile',
+    'devcontainer' => '.devcontainer/devcontainer.json',
+    'rector' => 'rector.php',
+    'cs fixer' => '.php-cs-fixer.dist.php',
+    'phpstan' => 'phpstan.neon',
+    'eslint' => '.eslintrc.js',
+    'lint-staged' => '.lintstagedrc.js',
+    'simple git hooks' => '.simple-git-hooks.cjs',
+    'mise' => 'mise.toml',
+    'dashed hook folder' => '.git-hooks/setup',
+    'hook file' => 'hooks/pre-commit',
     'the script itself' => 'bin/run-gate',
     'the script, in another place' => 'tools/bin/run-gate',
 ]);
@@ -274,6 +304,13 @@ it('holds a branch it cannot read', function (string $range, string $reason) {
     'an option for a ref' => ['main...--all', 'expected a PR number'],
 ]);
 
+it('holds when a tag and a branch share the name', function () {
+    $dir = gateRepo(['composer.json' => '{}']);
+    gateGit($dir, 'tag', 'feature', 'main');
+
+    expect(runGate(['main...feature'], $dir))->{0}->toBe(2)->{1}->toContain('git warned about feature');
+});
+
 it('holds when not told what to read', function (array $args) {
     expect(runGate($args))->{0}->toBe(2)->{1}->toStartWith('Run gate: hold at unknown — run-gate failed: ');
 })->with([[[]], [['7', '8']], [['#7']]]);
@@ -301,6 +338,14 @@ it('names a submodule GitHub reports', function () {
     $submodule = ['filename' => 'libs/thing', 'status' => 'modified', 'patch' => "@@ -1 +1 @@\n-Subproject commit a\n+Subproject commit b"];
 
     expect(runGateOnPr([$submodule]))->{0}->toBe(1)->{1}->toEndWith(" — libs/thing\n");
+});
+
+it('names a file GitHub changed but did not show', function () {
+    $unshown = ['filename' => 'libs/thing', 'status' => 'modified', 'changes' => 2];
+    $binary = ['filename' => 'public/logo.png', 'status' => 'modified', 'changes' => 0];
+
+    expect(runGateOnPr([$unshown]))->{0}->toBe(1)->{1}->toEndWith(" — libs/thing\n");
+    expect(runGateOnPr([$binary]))->{0}->toBe(0);
 });
 
 it('holds when gh fails, and cannot be talked into a clear line by the error', function () {

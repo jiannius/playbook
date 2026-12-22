@@ -18,7 +18,8 @@ declare(strict_types=1);
  * Only exit 0 with the clear line clears. Any doubt is exit 2.
  *
  * It reads and nothing else: no checkout, no install, no autoloader, no network beyond `gh`.
- * Run the base branch's copy, never a PR's: a PR that edits this file must not be cleared by its own.
+ * Run a trusted copy, from the default or integration branch, never a PR's or an unmerged base's:
+ * a PR that edits this file must not be cleared by its own.
  */
 
 /*
@@ -30,12 +31,16 @@ const GATE_GROUPS = [
     'dependency manifests, lockfiles, package sources and registry config' => [
         '#(^|/)(composer\.(json|lock)|auth\.json)$#D',
         '#(^|/)(package|package-lock|npm-shrinkwrap|deno)\.jsonc?$#D',
+        '#(^|/)(package\.(json5|yaml)|composer\.local\.json|[^/]*patches[^/]*\.json)$#D',
+        '#(^|/)patches(/|$)#D',
         '#(^|/)(yarn|bun|deno)\.lockb?$#D',
         '#(^|/)pnpm-(lock|workspace)\.yaml$#D',
-        '#(^|/)(\.npmrc|\.yarnrc|\.yarnrc\.yml|\.pnpmfile\.c?js|bunfig\.toml|\.gitmodules)$#D',
+        '#(^|/)(\.npmrc|\.yarnrc|\.yarnrc\.yml|\.pnpmfile\.[cm]?js|bunfig\.toml|\.gitmodules)$#D',
         '#(^|/)\.yarn(/|$)#D',
         '#^(vendor|node_modules)(/|$)#D',
         '#(^|/)(requirements[^/]*\.txt|pyproject\.toml|poetry\.lock|pipfile(\.lock)?|setup\.(py|cfg)|gemfile(\.lock)?|go\.(mod|sum)|cargo\.(toml|lock))$#D',
+        '#(^|/)(uv\.lock|package\.swift|podfile(\.lock)?|pubspec\.(yaml|lock)|pom\.xml)$#D',
+        '#(^|/)([^/]*\.gradle(\.kts)?|gradle-wrapper\.(properties|jar)|gradlew(\.bat)?)$#D',
     ],
     'composer or npm scripts, lifecycle scripts and build config' => [
         '#(^|/)(dockerfile|containerfile)([.\-][^/]*)?$#D',
@@ -44,15 +49,22 @@ const GATE_GROUPS = [
         '#(^|/)\.?docker(/|$)#D',
         '#(^|/)(gnu)?makefile$#D',
         '#(^|/)phpunit[^/]*\.xml(\.[^/]*)?$#D',
-        '#(^|/)(testbench\.yaml|artisan)$#D',
+        '#(^|/)(testbench\.yaml|artisan|binding\.gyp|[^/]+\.gypi)$#D',
+        '#(^|/)tests/bootstrap\.php$#D',
+        '#(^|/)(rector\.php|\.php-cs-fixer(\.dist)?\.php|phpstan[^/]*\.neon(\.[^/]*)?)$#D',
+        '#(^|/)(vitest\.(workspace|projects)\.[^/]+|procfile([.\-][^/]*)?)$#D',
+        '#(^|/)\.devcontainer(\.json$|/|$)#D',
         '#(^|/)[^/]+\.config\.[cm]?[jt]s$#D',
         '#(^|/)(webpack\.mix|gulpfile|gruntfile)\.[cm]?[jt]s$#D',
-        '#(^|/)\.(babelrc|postcssrc)(\.[^/]*)?$#D',
+        '#(^|/)\.(babelrc|postcssrc|eslintrc|lintstagedrc)(\.[^/]*)?$#D',
         '#^(bin|scripts)(/|$)#D',
     ],
     '.envrc, env files and git hooks' => [
         '#(^|/)\.env[^/]*(/|$)#D',
-        '#(^|/)\.(husky|githooks)(/|$)#D',
+        '#(^|/)(\.husky|\.?githooks|\.?git-hooks)(/|$)#D',
+        '#(^|/)(pre-commit|pre-push|pre-rebase|prepare-commit-msg|commit-msg|post-checkout|post-commit|post-merge)$#D',
+        '#(^|/)(\.?simple-git-hooks[^/]*|\.?mise[^/]*\.toml)$#D',
+        '#(^|/)\.mise(/|$)#D',
         '#(^|/)(\.?lefthook[^/]*|\.pre-commit-config\.yaml|captainhook\.json)(/|$)#D',
     ],
     'migrations and seeders' => [
@@ -121,7 +133,7 @@ function runGate(array $args): int
  * The files of a pull request, from a comparison of two commit ids, so what is listed is what the
  * sha we print holds. `gh pr diff --name-only` is not used: it names only the new path of a rename.
  *
- * @return list<array{string, bool}> path, and whether it is a submodule
+ * @return list<array{string, bool}> path, and whether it is read whatever its name
  */
 function pullRequestChanges(string $number, string &$head): array
 {
@@ -164,12 +176,16 @@ function pullRequestChanges(string $number, string &$head): array
             throw new RuntimeException('GitHub listed a rename with no old name');
         }
 
-        $submodule = preg_match('/^[+-]Subproject commit /m', (string) ($file['patch'] ?? '')) === 1;
+        // A submodule shows only in the patch, which GitHub leaves out of a large diff. Changed
+        // lines with no patch to show them could be anything, so that file is read too.
+        $patch = (string) ($file['patch'] ?? '');
+        $unread = preg_match('/^[+-]Subproject commit /m', $patch) === 1
+            || ($patch === '' && ($file['changes'] ?? 0) !== 0);
 
-        $changes[] = [$path, $submodule];
+        $changes[] = [$path, $unread];
 
         if (is_string($previous) && $previous !== '') {
-            $changes[] = [$previous, $submodule];
+            $changes[] = [$previous, $unread];
         }
     }
 
@@ -210,7 +226,7 @@ function pullRequest(string $number): array
  * can hide a file (diff.relative, for one), and with no rename detection a rename is its delete and
  * its add.
  *
- * @return list<array{string, bool}> path, and whether it is a submodule
+ * @return list<array{string, bool}> path, and whether it is read whatever its name
  */
 function branchChanges(string $range, string &$head): array
 {
@@ -223,7 +239,18 @@ function branchChanges(string $range, string &$head): array
     [$base, $branch] = $ends;
 
     $git = ['git', '--no-replace-objects'];
-    $resolve = fn (string $ref): string => commitId(trim(run([...$git, 'rev-parse', '--verify', $ref.'^{commit}'])));
+
+    // A tag and a branch of one name resolve to the tag with only a warning, and a checkout of the
+    // same name takes the branch. Any warning here is doubt.
+    $resolve = function (string $ref) use ($git): string {
+        $id = run([...$git, '-c', 'core.warnAmbiguousRefs=true', 'rev-parse', '--verify', $ref.'^{commit}'], $warning);
+
+        if (trim($warning) !== '') {
+            throw new RuntimeException("git warned about {$ref}: {$warning}");
+        }
+
+        return commitId(trim($id));
+    };
 
     $head = $resolve($branch);
 
@@ -274,7 +301,8 @@ function branchChanges(string $range, string &$head): array
 }
 
 /**
- * The changed paths that fall in a group. A submodule is a dependency, whatever its path.
+ * The changed paths that fall in a group. A submodule is a dependency whatever its path, and so is
+ * read, as is a change GitHub did not show.
  *
  * @param  list<array{string, bool}>  $changes
  * @return list<string>
@@ -283,8 +311,8 @@ function gateMatches(array $changes): array
 {
     $matched = [];
 
-    foreach ($changes as [$path, $submodule]) {
-        if ($submodule || inGate($path)) {
+    foreach ($changes as [$path, $unread]) {
+        if ($unread || inGate($path)) {
             $matched[$path] = $path;
         }
     }
@@ -363,8 +391,9 @@ function decode(string $json): array
  * Run a program with no shell, and return all it wrote. A non-zero exit is an error.
  *
  * @param  list<string>  $command
+ * @param  string|null  $warnings  set to what it wrote to stderr
  */
-function run(array $command): string
+function run(array $command, ?string &$warnings = null): string
 {
     $errors = tmpfile();
     $process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => $errors], $pipes);
@@ -377,11 +406,13 @@ function run(array $command): string
     $output = stream_get_contents($pipes[1]);
     fclose($pipes[1]);
     $status = proc_close($process);
+    rewind($errors);
+    $warnings = (string) stream_get_contents($errors);
 
     if ($output === false || $status !== 0) {
-        rewind($errors);
+        $named = array_diff($command, ['--no-replace-objects', '-c', 'core.warnAmbiguousRefs=true']);
 
-        throw new RuntimeException(implode(' ', array_slice($command, 0, 3))." exited {$status}: ".stream_get_contents($errors));
+        throw new RuntimeException(implode(' ', array_slice($named, 0, 3))." exited {$status}: {$warnings}");
     }
 
     return $output;
