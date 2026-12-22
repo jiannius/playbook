@@ -29,12 +29,12 @@ it('has pr-reviewer run only a trusted copy of the script, and point to its list
     $reviewer = runGateText('resources/claude/agents/pr-reviewer.md');
 
     expect($reviewer)
-        ->toContain('Never run one from the PR\'s branch or worktree, or from its base branch')
+        ->toContain('Never run one from the PR\'s branch or worktree, or from a base branch other than `dev`, `main` or `master`')
         ->toContain('/vendor/jiannius/playbook/bin/run-gate" <n>')
         ->toContain('only while that clone is on `dev`, `main` or `master`')
         ->toContain('git show origin/main:bin/run-gate > "$f"')
         ->not->toContain('git show origin/<base>')
-        ->toContain('With no such copy to read, every changed file is in the groups.')
+        ->toContain('With no copy you may run, every changed file is in the groups.')
         ->toContain('The groups are the `GATE_GROUPS` list at the top of the script, the one place they are listed.')
         ->toContain('read only the listed files')
         ->toContain('do this step by hand')
