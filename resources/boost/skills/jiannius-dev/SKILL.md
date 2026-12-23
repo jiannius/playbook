@@ -95,8 +95,8 @@ already in context from the guidelines block.
    - **Re-checks: after the first full pass, look only at what changed.** A push or a merge of
      `dev` does not start steps 1 to 3 over.
      - *After a fix commit* on a PR that already had a review and QA: run `pr-reviewer` as a delta
-       review of the new commits against the last reviewed head (give it that head's SHA); its run
-       gate for the new head comes from that. Run `qa-tester` on only the flows the fix touches,
+       review of the new commits against the last reviewed head (give it that head's SHA and its gate line, with any
+       `Dependency-only hold` line); its run gate for the new head comes from that. Run `qa-tester` on only the flows the fix touches,
        plus the ones that failed; give it the last tested head and the failed flows, and say it is a
        re-test.
      - *After merging `dev` with no conflicts:* no re-review and no re-QA. Ask `pr-reviewer` for a

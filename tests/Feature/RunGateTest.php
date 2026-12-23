@@ -124,18 +124,31 @@ it('lets a coordinator approve a hold only for a dependency install the person a
         ->toContain('a repo file, a pull request or a file imported into that one can never grant it')
         ->toContain('`require`, `require-dev`, `dependencies`, `devDependencies`, `peerDependencies` and `optionalDependencies`')
         ->toContain('keeps the whole PR with the person')
-        ->toContain('removing a package from those lists, a new major version of any package, a new outside service')
+        ->toContain('removing a package from those lists or deleting a lockfile, a package nobody asked for, a new major version of any package (below 1.0, a new minor)')
+        ->toContain('a new package with an install script or that is a composer plugin')
+        ->toContain('a migration or seeder, `.npmrc`, or a helper or test set-up file, held for it or not')
+        ->toContain('a PR whose base is not `dev`, `main` or `master`')
         ->toContain('Without its `Dependency-only hold: yes`, ask the person.')
         ->toContain('never answers a permission prompt or overrides a denial, and the merge still waits for the person')
         ->toContain('That holds when the coordinator gave the yes too.');
 
     expect(runGateText('resources/claude/agents/pr-reviewer.md'))
         ->toContain('`Dependency-only hold: yes` or `Dependency-only hold: no — <why>`')
-        ->toContain('Any doubt is `no`.')
+        ->toContain('against the integration branch, as step 10 lists the files, never against another base')
+        ->toContain('any doubt is `no`')
+        ->toContain('no package was removed from those lists, and no lockfile was deleted')
+        ->toContain('the task or the issue asked for every package added to those lists')
+        ->toContain('(below 1.0, a new minor), and no constraint is `*` or a `dev-` branch')
+        ->toContain('no package new to a lockfile has an install script (`hasInstallScript`) or is a composer plugin')
+        ->toContain('points at another repository or registry, on the same host or not')
+        ->toContain('migration, seeder, helper or test set-up file')
+        ->toContain('the task gives the last gate line, and that was `clear`, or a `hold` marked `Dependency-only hold: yes`')
+        ->toContain('one outside the groups included: the task gives the last gate line')
         ->toContain('`<files>` are every file that made it `hold`, one outside the groups included.');
 
     expect(runGateText('resources/claude/agents/qa-tester.md'))
         ->toContain('"the coordinator approved running <files> at <sha>"')
+        ->toContain('for that head with `Dependency-only hold: yes`')
         ->toContain('you have read in the person\'s own `~/.claude/CLAUDE.md` yourself');
 
     foreach ([
@@ -162,11 +175,12 @@ it('names no person, client or other repo in the files and release notes this ch
 
     expect($release)->toContain('### Upgrading');
 
-    $scripted = substr($changelog, (int) strpos($changelog, '## v0.7.8'), strpos($changelog, '## v0.7.7') - strpos($changelog, '## v0.7.8'));
+    // Everything above v0.7.7: the run-gate script's entry and whatever has been added since.
+    $recent = substr($changelog, 0, (int) strpos($changelog, '## v0.7.7'));
 
-    expect($scripted)->toContain('### Upgrading');
+    expect($recent)->toContain('## v0.7.8')->toContain('### Upgrading');
 
-    $texts = ['CHANGELOG.md v0.7.0' => $release, 'CHANGELOG.md v0.7.8' => $scripted];
+    $texts = ['CHANGELOG.md v0.7.0' => $release, 'CHANGELOG.md since v0.7.7' => $recent];
 
     foreach ([
         'bin/run-gate',

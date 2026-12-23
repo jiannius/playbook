@@ -132,7 +132,13 @@ it('ends every agent with the managed notice', function () {
 
 it('keeps machine paths and a bare CLAUDE.md out of every agent', function () {
     foreach (shippedAgentFiles() as $name => $path) {
+        // qa-tester names the reader's own instruction file, by exactly that path: it has to read the
+        // dependency-install permission there itself.
         $content = (string) file_get_contents($path);
+
+        if ($name === 'qa-tester') {
+            $content = str_replace('`~/.claude/CLAUDE.md`', '', $content);
+        }
 
         expect(str_contains($content, '/Users/'))->toBeFalse("{$name} names a home directory");
         expect(str_contains($content, '~/.claude'))->toBeFalse("{$name} names ~/.claude");
