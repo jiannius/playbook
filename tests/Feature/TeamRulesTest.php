@@ -24,7 +24,7 @@ function teamRulesText(string $relative = 'resources/team-rules.md'): string
 it('lives at the path repos import it from, and is short', function () {
     expect(is_file(teamRulesPath()))->toBeTrue();
     expect(teamRulesText())->toContain('`@~/Projects/jiannius/playbook/resources/team-rules.md`');
-    expect(count(file(teamRulesPath())))->toBeLessThan(105);
+    expect(count(file(teamRulesPath())))->toBeLessThan(115);
 });
 
 it('says who imports it, and that repos on playbook must not', function () {
@@ -123,13 +123,16 @@ it('states the dependency-install exception as the coordinator rule states it', 
 
 it('keeps with the person what the reviewer refuses, where there is no reviewer to say it', function () {
     expect(teamRulesText())
-        ->toContain('removing a package or deleting a lockfile')
+        ->toContain('removing a package from those lists or deleting a lockfile')
         ->toContain('a package nobody asked for or with no lockfile entry')
         ->toContain('with an install script or that is a package-manager plugin')
-        ->toContain('(below 1.0, a new minor), or a version set to any release or a branch')
+        ->toContain('a new major version of any package (for a listed one below 1.0, a new minor), or a version set to any release or a branch')
         ->toContain('a pull request into any branch but the integration or deploy branch')
-        ->toContain('hooks, `.envrc`, `.npmrc`, `.mcp.json`, workflows, agent instructions, migrations, seeders, or helper or test set-up files')
-        ->toContain('So does the merge.');
+        ->toContain('any change to hooks, `.envrc`, `.npmrc`, `.mcp.json`, workflows or agent instructions, held or not')
+        ->toContain('apart from the dependency installs below')
+        ->toContain('except a dependency install into `dev` that the coordinator may merge, as below')
+        ->toContain('take only the coordinator\'s reply; it never replaces a no the person gave')
+        ->toContain('The merge stays with the person too, unless that line also allows it');
 });
 
 it('names the gate\'s stack-neutral groups the reviewer and the tester name', function () {

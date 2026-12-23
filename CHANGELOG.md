@@ -15,13 +15,13 @@ Upgrading across several minors? Do each minor's **Upgrading** steps in order, o
 
 ### Changed
 
-- **A coordinator may approve a dependency install on a run gate `hold`, where you allowed it.** It
-  counts only when your own `~/.claude/CLAUDE.md` says so, every held file is `composer.json`,
-  `composer.lock`, `package.json` or `package-lock.json`, only the dependency lists changed, and the
-  yes names those files and the full sha. Removing a package, one nobody asked for, a new major
-  version, a new package with an install script, a new outside service or source, a change to hooks,
-  workflows, agent instructions, migrations or test set-up, and the merge stay yours. `pr-reviewer`
-  says whether a `hold` qualifies.
+- **A coordinator may approve a dependency install on a run gate `hold`, and merge it into `dev`,
+  where you allowed it.** It counts only when your own `~/.claude/CLAUDE.md` says so, every held file
+  is `composer.json`, `composer.lock`, `package.json` or `package-lock.json`, only the dependency
+  lists changed, and the yes names those files and the full sha. Removing a package, one nobody asked
+  for, a new major version, a new package with an install script, a new outside service or source,
+  and any change to hooks, workflows or agent instructions stay yours. So does every merge into
+  `main`. `pr-reviewer` says whether a `hold` qualifies.
 - A `hold` line now names every file that made it `hold`, one outside the gate's groups included.
 
 ### Upgrading
@@ -33,8 +33,10 @@ The permission itself is opt-in: nothing changes until you add the line. To allo
 your own `~/.claude/CLAUDE.md`:
 
 ```
-- The coordinator may approve dependency installs on a run gate `hold`, as the playbook rules describe.
+- The coordinator may approve dependency installs on a run gate `hold`, and merge those pull requests into `dev`, as the playbook rules describe.
 ```
+
+Leave out "and merge those pull requests into `dev`" to keep that merge yourself.
 
 ## v0.7.8 — 2026-12-23
 

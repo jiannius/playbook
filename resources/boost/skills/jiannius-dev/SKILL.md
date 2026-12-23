@@ -144,7 +144,9 @@ already in context from the guidelines block.
 9. **Ask the lead to review it, and don't merge it yourself.** The lead judges whether the change
    is what the user asked for, which the self-check can't.
    - **Where a coordinator session is running** (`coordinator.md`), it merges the PR into `dev`
-     once the self-check is clean, the run gate is clear and QA has passed where the PR has UI.
+     once the self-check is clean, the run gate is clear and QA has passed where the PR has UI. A PR
+     whose run gate was `hold` waits for the person, except a dependency install that the coordinator
+     approved and the person's line lets it merge (`coordinator.md`, *Who merges what*).
      Report the PR to it and skip the rest of this step. With no coordinator, carry on below.
    - The `dev-leader` team lives in the org that owns this repo, which is not always `jiannius`:
      `gh repo view --json owner -q .owner.login` gives `<org>`.
