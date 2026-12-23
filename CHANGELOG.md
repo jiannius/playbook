@@ -35,7 +35,8 @@ Upgrading across several minors? Do each minor's **Upgrading** steps in order, o
 - A renamed or deleted file counts under its old path too.
 - It goes by file names. Ordinary app code also runs when artisan boots, tests run or the app is
   served, and so does any file named in composer's `autoload.files`, imported by the Vite config, or
-  loaded by a CSS `@plugin`/`@config` line. A clear does not cover those; the diff review does.
+  loaded by a CSS `@plugin`/`@config` line. A clear does not cover those; the diff review does. Nor
+  does it see a file that a composer or npm script runs from outside the groups.
 
 ### Upgrading
 
