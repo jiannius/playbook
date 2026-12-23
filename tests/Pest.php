@@ -79,3 +79,9 @@ function projectAgent(string $dir, string $relative, string $name): string
 
     return $path;
 }
+
+/** The gate's groups as qa-tester and the QA skill spell them out. */
+function runGateGroups(): string
+{
+    return 'dependencies and lockfiles (including `composer.json` `repositories` and `config.allow-plugins`, and `.npmrc`); composer or npm `scripts`, lifecycle scripts such as `postinstall`, and build config (`Dockerfile`, `Makefile`, `phpunit.xml`); `.envrc` and git hook directories (`.husky/`, `.githooks/`); migrations and seeders; `.github/`, `.claude/`, `.mcp.json`, `CLAUDE.md / AGENTS.md`; `.env.example` and `config/`; service providers and `bootstrap/`';
+}

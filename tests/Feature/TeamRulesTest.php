@@ -108,9 +108,9 @@ it('carries the run gate wording the self-check rule and the guideline carry', f
 });
 
 it('names the gate\'s stack-neutral groups the reviewer and the tester name', function () {
+    // pr-reviewer points to the list in bin/run-gate, which RunGateScriptTest holds to these names.
     foreach ([
         'resources/team-rules.md',
-        'resources/claude/agents/pr-reviewer.md',
         'resources/claude/agents/qa-tester.md',
     ] as $file) {
         expect(teamRulesText($file))
