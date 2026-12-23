@@ -24,7 +24,7 @@ If you are a task agent (`pr-fixer`, `plan-executor` and so on), do not run the 
 The first pass runs steps 1 to 4 in full. After that, a push or a merge of `dev` does not start over. Give `pr-reviewer` the last reviewed head's SHA and its gate line (with any `Dependency-only hold` line), and `qa-tester` the last tested head and the flows that failed, and say it is a re-test; without them each does a full pass.
 
 - **After a fix commit** on a PR that already had a review and QA: `pr-reviewer` reviews only the new commits, against the last reviewed head (a delta review), and its run gate for the new head comes from that. `qa-tester` re-tests only the flows the fix touches, plus the ones that failed.
-- **After merging `dev` with no conflicts:** no re-review and no re-QA. `pr-reviewer` re-issues the run gate for the new head with a quick check that the merge brought no conflicts and changed none of the files the PR itself changed in the run-gate groups. While working, run only the tests the merge touched.
+- **After merging `dev` with no conflicts:** no re-review and no re-QA. `pr-reviewer` re-issues the run gate for the new head with a quick check that the merge brought no conflicts and changed none of the files the PR itself changed in the run-gate groups, or that the gate held. While working, run only the tests the merge touched.
 - **After merging `dev` with conflicts:** a delta review of the resolved files only.
 - **A later change that is wording only** (labels, translations, copy, with no layout change) needs no QA, only the review.
 

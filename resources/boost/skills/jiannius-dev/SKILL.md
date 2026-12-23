@@ -101,7 +101,7 @@ already in context from the guidelines block.
        re-test.
      - *After merging `dev` with no conflicts:* no re-review and no re-QA. Ask `pr-reviewer` for a
        merge check: it confirms the merge brought no conflicts and changed none of the files the
-       PR itself changed in the run-gate groups, and re-issues the run gate for the new head. While
+       PR itself changed in the run-gate groups, or that the gate held, and re-issues the run gate for the new head. While
        working, run only the tests the merge touched.
      - *After merging `dev` with conflicts:* a delta review of the resolved files only.
      - *A later change that is wording only* (labels, translations, copy, with no layout change) needs no QA,

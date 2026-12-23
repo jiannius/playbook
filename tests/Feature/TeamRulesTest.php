@@ -121,6 +121,17 @@ it('states the dependency-install exception as the coordinator rule states it', 
     }
 });
 
+it('keeps with the person what the reviewer refuses, where there is no reviewer to say it', function () {
+    expect(teamRulesText())
+        ->toContain('removing a package or deleting a lockfile')
+        ->toContain('a package nobody asked for or with no lockfile entry')
+        ->toContain('with an install script or that is a package-manager plugin')
+        ->toContain('(below 1.0, a new minor), or a version set to any release or a branch')
+        ->toContain('a pull request into any branch but the integration or deploy branch')
+        ->toContain('hooks, `.envrc`, `.npmrc`, `.mcp.json`, workflows, agent instructions, migrations, seeders, or helper or test set-up files')
+        ->toContain('So does the merge.');
+});
+
 it('names the gate\'s stack-neutral groups the reviewer and the tester name', function () {
     // pr-reviewer points to the list in bin/run-gate, which RunGateScriptTest holds to these names.
     foreach ([
