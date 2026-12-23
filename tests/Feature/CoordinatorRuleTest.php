@@ -109,7 +109,8 @@ it('has the dev skill defer to a running coordinator, and only then', function (
 });
 
 it('names no person and no repo', function () {
-    $rule = (string) file_get_contents(coordinatorRulePath());
+    // The reader's own instruction file is named by the dependency-install exception.
+    $rule = str_replace('~/.claude/CLAUDE.md', '', (string) file_get_contents(coordinatorRulePath()));
 
     expect(preg_match('/\bTJ\b/', $rule))->toBe(0);
     expect(preg_match('/\bcto\b/i', $rule))->toBe(0);

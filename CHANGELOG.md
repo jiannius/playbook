@@ -11,6 +11,26 @@ allow `0.6.0`. A minor release means raising the constraint. A patch release arr
 
 Upgrading across several minors? Do each minor's **Upgrading** steps in order, oldest first.
 
+## Unreleased
+
+### Changed
+
+- **A coordinator may approve a dependency install on a run gate `hold`, where you allowed it.** It
+  counts only when your own `~/.claude/CLAUDE.md` says so, every held file is `composer.json`,
+  `composer.lock`, `package.json` or `package-lock.json`, only the dependency lists changed, and the
+  yes names those files and the full sha. Removing a package, a new major version, a new outside
+  service or source, and the merge stay yours. `pr-reviewer` says whether a `hold` qualifies.
+- A `hold` line now names every file that made it `hold`, one outside the gate's groups included.
+
+### Upgrading
+
+Nothing to do, and nothing changes until you add the line. To allow it, put this in your own
+`~/.claude/CLAUDE.md`:
+
+```
+- The coordinator may approve dependency installs on a run gate `hold`, as the playbook rules describe.
+```
+
 ## v0.7.8 — 2026-12-23
 
 ### Changed

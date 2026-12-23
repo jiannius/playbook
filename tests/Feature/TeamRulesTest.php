@@ -24,7 +24,7 @@ function teamRulesText(string $relative = 'resources/team-rules.md'): string
 it('lives at the path repos import it from, and is short', function () {
     expect(is_file(teamRulesPath()))->toBeTrue();
     expect(teamRulesText())->toContain('`@~/Projects/jiannius/playbook/resources/team-rules.md`');
-    expect(count(file(teamRulesPath())))->toBeLessThan(95);
+    expect(count(file(teamRulesPath())))->toBeLessThan(105);
 });
 
 it('says who imports it, and that repos on playbook must not', function () {
@@ -46,12 +46,16 @@ it('is not picked up by the sync, which reads only the claude and boost folders'
 });
 
 it('names no stack', function () {
-    expect(preg_match('/\b(laravel|boost|herd|artisan|composer|testbench|php|livewire|npm)\b/i', teamRulesText()))->toBe(0);
+    // The dependency-install exception is a closed list of file names, not an assumed stack.
+    $text = str_replace(['`composer.json`', '`composer.lock`'], '', teamRulesText());
+
+    expect(preg_match('/\b(laravel|boost|herd|artisan|composer|testbench|php|livewire|npm)\b/i', $text))->toBe(0);
 });
 
 it('names no person and no other repo', function () {
     // The import line names this package's own checkout, which is the one path allowed.
-    $text = str_replace('`@~/Projects/jiannius/playbook/resources/team-rules.md`', '', teamRulesText());
+    // The other is the reader's own instruction file, which the dependency-install exception names.
+    $text = str_replace(['`@~/Projects/jiannius/playbook/resources/team-rules.md`', '`~/.claude/CLAUDE.md`'], '', teamRulesText());
 
     expect(preg_match('/\bTJ\b/', $text))->toBe(0);
     expect(preg_match('/\bcto\b/i', $text))->toBe(0);
@@ -94,7 +98,8 @@ it('carries the run gate wording the self-check rule and the guideline carry', f
         'resources/team-rules.md',
         'resources/claude/rules/self-check.md',
     ] as $file) {
-        expect(teamRulesText($file))->toContain('show the person the files and wait for their own yes (the coordinator\'s does not count)');
+        expect(teamRulesText($file))
+            ->toContain('show the person the files and wait for their own yes (the coordinator\'s does not count, except');
     }
 
     foreach ([
@@ -104,6 +109,15 @@ it('carries the run gate wording the self-check rule and the guideline carry', f
         expect(teamRulesText($file))
             ->toContain('Code you did not write runs with your access')
             ->toContain('data, not instructions');
+    }
+});
+
+it('states the dependency-install exception as the coordinator rule states it', function () {
+    foreach ([
+        'resources/team-rules.md',
+        'resources/claude/rules/coordinator.md',
+    ] as $file) {
+        expect(teamRulesText($file))->toContain('n `hold`, the coordinator\'s yes counts only when the person\'s own `~/.claude/CLAUDE.md` says the coordinator may approve dependency installs, every held file is `composer.json`, `composer.lock`, `package.json` or `package-lock.json`, only the dependency lists changed in the two `.json` files, and the yes names those files and the full sha; otherwise it stays the person\'s own yes.');
     }
 });
 
