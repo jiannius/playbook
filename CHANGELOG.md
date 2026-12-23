@@ -11,7 +11,7 @@ allow `0.6.0`. A minor release means raising the constraint. A patch release arr
 
 Upgrading across several minors? Do each minor's **Upgrading** steps in order, oldest first.
 
-## v0.7.8 — 2026-12-22
+## v0.7.8 — 2026-12-23
 
 ### Changed
 
@@ -26,9 +26,16 @@ Upgrading across several minors? Do each minor's **Upgrading** steps in order, o
 - The groups are listed once, in the script. They are the same groups, spelled out as file names, so
   some files that were a judgement call are now always read: `vite.config.js` and other `*.config.*`
   build files, shell scripts, the root `bin/` and `scripts/` folders, compose files, patch folders,
-  git hook files, submodules, agent and editor config (`.ai/`, `.cursor/`, `.vscode/`, `boost.json`
-  and the like) and `resources/boost/` and `resources/claude/`.
+  git hook files, submodules, agent and editor config (`.ai/`, `.cursor/`, `.vscode/`, `.windsurf/`,
+  `.opencode/`, `.zed/`, `boost.json`, `opencode.jsonc`, `*.code-workspace` and the like),
+  `resources/boost/` and `resources/claude/`, helpers files, `routes/`, `app/Console/`, PHP files
+  directly in `tests/` that are not `*Test.php`, `tests/Helpers/`, `tests/Expectations/`, datasets
+  anywhere under `tests/`, `.storybook/`, stylelint and commitlint config, `.pnp.cjs` and
+  `.user.ini`.
 - A renamed or deleted file counts under its old path too.
+- It goes by file names. Ordinary app code also runs when artisan boots, tests run or the app is
+  served, and so does any file named in composer's `autoload.files`, imported by the Vite config, or
+  loaded by a CSS `@plugin`/`@config` line. A clear does not cover those; the diff review does.
 
 ### Upgrading
 

@@ -148,6 +148,8 @@ it('clears a branch with no gate file, at the full head sha', function () {
         'docs/composer.md' => 'x',
         'database/factories/OrderFactory.php' => 'x',
         'resources/views/claude/index.blade.php' => 'x',
+        'tests/ThingTest.php' => 'x',
+        'tests/Feature/ThingTest.php' => 'x',
     ]);
 
     expect(runGate(['main...feature'], $dir))->toBe([0, 'Run gate: clear at '.gateGit($dir, 'rev-parse', 'feature')."\n"]);
@@ -251,6 +253,30 @@ it('names a file of each gate group', function (string $path) {
     'cline rules folder' => '.clinerules/team.md',
     'the script itself' => 'bin/run-gate',
     'the script, in another place' => 'tools/bin/run-gate',
+    'helpers file' => 'app/Helpers.php',
+    'helpers file in a package' => 'src/Helpers.php',
+    'console routes' => 'routes/console.php',
+    'console command' => 'app/Console/Commands/X.php',
+    'pest setup' => 'tests/Pest.php',
+    'base test case' => 'tests/TestCase.php',
+    'test runner script' => 'tests/run-mysql.php',
+    'test helpers folder' => 'tests/Helpers/Auth.php',
+    'test expectations folder' => 'tests/Expectations/Money.php',
+    'datasets folder' => 'tests/Datasets/Emails.php',
+    'datasets file' => 'tests/Datasets.php',
+    'nested datasets file' => 'tests/Feature/Datasets.php',
+    'nested datasets folder' => 'tests/Feature/Datasets/X.php',
+    'datasets in a package' => 'packages/thing/tests/Datasets/Emails.php',
+    'windsurf folder' => '.windsurf/rules/team.md',
+    'opencode jsonc' => 'opencode.jsonc',
+    'opencode folder' => '.opencode/agent/x.md',
+    'zed settings' => '.zed/settings.json',
+    'code workspace' => 'app.code-workspace',
+    'yarn pnp loader' => '.pnp.cjs',
+    'storybook' => '.storybook/main.js',
+    'stylelint' => '.stylelintrc.js',
+    'commitlint' => '.commitlintrc.js',
+    'php user ini' => 'public/.user.ini',
 ]);
 
 it('lists every gate file, and only those', function () {
