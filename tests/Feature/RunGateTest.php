@@ -150,7 +150,7 @@ it('lets a coordinator approve a hold only for a dependency install the person a
         ->toContain('points at another repository or registry, on the same host or not')
         ->toContain('the PR changes no `.npmrc`, workflow, hook, `.envrc`, agent instructions or `.mcp.json`, whether or not it made the gate `hold`')
         ->not->toContain('seeder, helper or test set-up file')
-        ->toContain('a `no` on the last gate line stays `no` unless what it names has changed or gone at the new head')
+        ->toContain('a `Dependency-only hold: no` given with the last gate line stays `no` unless what its `<why>` names has changed or gone at the new head')
         ->toContain('That includes a file outside the groups, which the last gate line names.')
         ->toContain('`<files>` are every file that made it `hold`, one outside the groups included.');
 
