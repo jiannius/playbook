@@ -62,7 +62,8 @@ already in context from the guidelines block.
    never covers a PR into `dev` that changes a file on the risky list below (`config/` is on it). The always-on rule
    `self-check.md` is the short form of this step.
    - Run **`pr-reviewer`** on the PR. Fix every finding behind a "request changes" verdict, and
-     push before going on.
+     push before going on. A run gate `hold` waits for your own yes; a coordinator's counts only for
+     dependency installs you have allowed it (`coordinator.md`, *Dependency installs on a `hold`*).
    - If the PR touches the UI — views, Livewire components, CSS or JS — run **`qa-tester`** on it
      too, and fix what it reports. When its report ends `UI changes: yes`, you'll be asked once
      whether to start a UI review (`jiannius-ui-review`, Claude Code only): say yes to look at the
@@ -94,13 +95,13 @@ already in context from the guidelines block.
    - **Re-checks: after the first full pass, look only at what changed.** A push or a merge of
      `dev` does not start steps 1 to 3 over.
      - *After a fix commit* on a PR that already had a review and QA: run `pr-reviewer` as a delta
-       review of the new commits against the last reviewed head (give it that head's SHA); its run
-       gate for the new head comes from that. Run `qa-tester` on only the flows the fix touches,
+       review of the new commits against the last reviewed head (give it that head's SHA and its gate line, with any
+       `Dependency-only hold` line); its run gate for the new head comes from that. Run `qa-tester` on only the flows the fix touches,
        plus the ones that failed; give it the last tested head and the failed flows, and say it is a
        re-test.
      - *After merging `dev` with no conflicts:* no re-review and no re-QA. Ask `pr-reviewer` for a
        merge check: it confirms the merge brought no conflicts and changed none of the files the
-       PR itself changed in the run-gate groups, and re-issues the run gate for the new head. While
+       PR itself changed in the run-gate groups, or that the gate held, and re-issues the run gate for the new head. While
        working, run only the tests the merge touched.
      - *After merging `dev` with conflicts:* a delta review of the resolved files only.
      - *A later change that is wording only* (labels, translations, copy, with no layout change) needs no QA,
@@ -109,7 +110,7 @@ already in context from the guidelines block.
        `playbook:check` and `composer audit --locked` on the PR's final head, the last push before
        it is called ready, not on every push (a push after that run means running it again); the
        by-hand GitHub run for a risky PR; QA the first time a PR touches the UI; and the person's
-       own yes on a `hold` gate. The full suite on the final head is what catches a clean merge of
+       own yes on a `hold` gate (or the coordinator's, only where `coordinator.md` allows it). The full suite on the final head is what catches a clean merge of
        `dev` that still breaks behaviour.
      - **The person's yes on a `hold` gate carries over to a later head** when every held file is
        byte-for-byte unchanged (the same git tree entry, mode and blob) since the head they
@@ -117,7 +118,8 @@ already in context from the guidelines block.
        the person approved and the held files. Its report says whether the yes carries over and at
        which head it was given; you then tell `qa-tester`
        `"the person approved running <files> at <sha>, carried over from <approved sha>"`, with
-       `<sha>` the PR's current head.
+       `<sha>` the PR's current head. A coordinator's yes, where it counts, carries over the same way:
+       write "the coordinator approved running" in place of "the person approved running".
    - **If the repo is out of GitHub Actions credit**, CI can't go green. The tell: every job
      failed in about two seconds with no steps run and no log, and the run's annotation names the
      billing state; `gh run view <run-id>` shows both. A fast failure without that annotation is a
@@ -132,7 +134,7 @@ already in context from the guidelines block.
      and at phone width.
    - **Record the results last, in the PR description** (not a comment), under a `## Self-check`
      heading: the `pr-reviewer` verdict and its requirement check, the `qa-tester` result (or
-     "n/a — no UI"), the build result, and whether you checked it by hand. Also say which head had the full review and QA and which re-checks were delta. The build result is
+     "n/a — no UI"), the build result, and whether you checked it by hand. Also say which head had the full review and QA and which re-checks were delta, and after a `hold` who approved running it (you or the coordinator), the files and the sha. The build result is
      "CI green"; or "CI: none for PRs into dev — full suite green locally at `<sha>`, N tests",
      plus "CI (by hand, risky PR) green at `<sha>`" for a risky one; or
      "CI out of credit — full suite green locally at `<sha>`, N tests". A by-hand run GitHub
@@ -142,7 +144,9 @@ already in context from the guidelines block.
 9. **Ask the lead to review it, and don't merge it yourself.** The lead judges whether the change
    is what the user asked for, which the self-check can't.
    - **Where a coordinator session is running** (`coordinator.md`), it merges the PR into `dev`
-     once the self-check is clean, the run gate is clear and QA has passed where the PR has UI.
+     once the self-check is clean, the run gate is clear and QA has passed where the PR has UI. A PR
+     whose run gate was `hold` waits for the person, except a dependency install that the coordinator
+     approved and the person's line lets it merge (`coordinator.md`, *Who merges what*).
      Report the PR to it and skip the rest of this step. With no coordinator, carry on below.
    - The `dev-leader` team lives in the org that owns this repo, which is not always `jiannius`:
      `gh repo view --json owner -q .owner.login` gives `<org>`.

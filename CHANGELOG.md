@@ -11,6 +11,33 @@ allow `0.6.0`. A minor release means raising the constraint. A patch release arr
 
 Upgrading across several minors? Do each minor's **Upgrading** steps in order, oldest first.
 
+## Unreleased
+
+### Changed
+
+- **A coordinator may approve a dependency install on a run gate `hold`, and merge it into `dev`,
+  where you allowed it.** It counts only when your own `~/.claude/CLAUDE.md` says so, every held file
+  is `composer.json`, `composer.lock`, `package.json` or `package-lock.json`, only the dependency
+  lists changed, and the yes names those files and the full sha. Removing a package, one nobody asked
+  for, a new major version, a new package with an install script, a new outside service or source,
+  and any change to hooks, workflows or agent instructions stay yours. So does every merge into
+  `main`. `pr-reviewer` says whether a `hold` qualifies.
+- A `hold` line now names every file that made it `hold`, one outside the gate's groups included.
+
+### Upgrading
+
+1. `composer update jiannius/playbook`, then `php artisan boost:update`, and commit the result.
+2. Restart Claude Code once.
+
+The permission itself is opt-in: nothing changes until you add the line. To allow it, put this in
+your own `~/.claude/CLAUDE.md`:
+
+```
+- The coordinator may approve dependency installs on a run gate `hold`, and merge those pull requests into `dev`, as the playbook rules describe.
+```
+
+Leave out "and merge those pull requests into `dev`" to keep that merge yourself.
+
 ## v0.7.8 — 2026-12-23
 
 ### Changed

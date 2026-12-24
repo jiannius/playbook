@@ -644,6 +644,9 @@ it('names no other repo, product or person in the shipped review files', functio
         $person = strrev('JT');
         $repo = 'c'.'to';
 
-        expect(preg_match('/\b'.$person.'\b|\b'.$repo.'\b|\/Users\/|~\//i', uiReviewSource($file)))->toBe(0, "{$file} names a person, a repo or a machine path");
+        // The reader's own instruction file is a generic path, which the dependency-install rule names.
+        $text = str_replace('~/.claude/CLAUDE.md', '', uiReviewSource($file));
+
+        expect(preg_match('/\b'.$person.'\b|\b'.$repo.'\b|\/Users\/|~\//i', $text))->toBe(0, "{$file} names a person, a repo or a machine path");
     }
 });
