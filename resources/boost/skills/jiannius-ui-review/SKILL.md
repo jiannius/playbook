@@ -459,7 +459,7 @@ no pictures of other screens:
   and 6 of `jiannius-qa-tester` say (its own worktree, Herd site and demo database), with section 7's
   screenshot rules. Save it as `r<k>/s<NN>-<screen>-<desktop|phone>-after-u<U>.png`, `<U>` counting
   from 1 within the round, and look at it as section 2 says. With no browser in this session, it is a
-  normal round.
+  normal round after all: a `pr-reviewer` delta review, then step 4.
 - **Page.** Change nothing already in the current round. Add at its end a note of two or three lines
   (the screenshot id, what changed, the short SHA) and, per picture, a
   `<figure id="r<k>u<U>-<entry id>">` holding one `div.shot` like section 3's: branch and short SHA,
@@ -586,6 +586,8 @@ otherwise handle it as section 3 says.
    fetch the PR branch (`git fetch origin <head branch>`) and fast-forward the local one to it. If
    the local branch has diverged from the remote, stop and ask the person. With no local branch of
    that name, there is nothing to fast-forward.
+6. If the status comment says an update is under way (section 5), finish that first: make any change
+   still missing, then the run gate, picture and page.
 
 Then carry on from section 5.
 

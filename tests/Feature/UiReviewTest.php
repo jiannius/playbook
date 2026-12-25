@@ -659,7 +659,7 @@ it('keeps the round open for light feedback, and a normal round for anything els
         ->toContain('run only the tests that name the changed text or the removed part')
         ->toContain('read every commit since the head the page shows')
         ->toContain('A gate check does not move the last reviewed head')
-        ->toContain('With no browser in this session, it is a normal round')
+        ->toContain('With no browser in this session, it is a normal round after all: a `pr-reviewer` delta review, then step 4')
         ->toContain('Ask `pr-reviewer` for a gate check only, not a review')
         ->toContain('Take one fresh picture of each changed screen yourself');
 });
@@ -670,7 +670,8 @@ it('does not let an Approve from before a light update approve it', function () 
         ->toContain('followed by ` update=U`, exactly as on the latest published buttons')
         ->toContain('an Approve pressed on the old buttons, even one that reaches you after the publish, is not the current command')
         ->toContain('An approval typed or pressed while the update is under way does not cover it either')
-        ->toContain('a later session treats it as a round under way until the page is published');
+        ->toContain('a later session treats it as a round under way until the page is published')
+        ->toContain('If the status comment says an update is under way (section 5), finish that first');
 });
 
 it('carries a light update\'s picture into the comments and into the next round', function () {
