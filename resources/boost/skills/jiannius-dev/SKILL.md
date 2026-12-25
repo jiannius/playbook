@@ -105,7 +105,8 @@ already in context from the guidelines block.
        working, run only the tests the merge touched.
      - *After merging `dev` with conflicts:* a delta review of the resolved files only.
      - *A later change that is wording only* (labels, translations, copy, with no layout change) needs no QA,
-       only the review.
+       only the review. Light feedback in a UI review (wording or removal only, `jiannius-ui-review`
+       section 5) needs no review either, only its gate check; say so in the record.
      - **What does not get lighter:** one full suite plus `pint --test`, `migrate:fresh --seed`,
        `playbook:check` and `composer audit --locked` on the PR's final head, the last push before
        it is called ready, not on every push (a push after that run means running it again); the

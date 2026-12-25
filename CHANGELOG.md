@@ -11,6 +11,21 @@ allow `0.6.0`. A minor release means raising the constraint. A patch release arr
 
 Upgrading across several minors? Do each minor's **Upgrading** steps in order, oldest first.
 
+## v0.7.10 — 2026-12-25
+
+### Changed
+
+- **Small feedback in a UI review no longer starts a new round.** When every comment only changes
+  wording or removes something on a screen, and touches no figures, permissions, data or behaviour,
+  the round stays open: the change, the tests that name it, a run gate check and one fresh picture of
+  each changed screen, with no `qa-tester` run and no review. The page gets a short note, and you only
+  press Approve. An Approve pressed before that update does not count.
+
+### Upgrading
+
+1. `composer update jiannius/playbook`, then `php artisan boost:update`, and commit the result.
+2. Restart Claude Code once.
+
 ## v0.7.9 — 2026-12-24
 
 ### Changed

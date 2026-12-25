@@ -20,7 +20,8 @@ task agent, stop and report back instead.
 A UI review puts a pull request's UI changes on a private claude.ai page as before/after
 screenshots. The person who started it pins comments on them. When they say they are done with
 feedback, you hand the fixes to `pr-fixer`, re-test with `qa-tester`, and add the result to the same
-page as a new round. It repeats until that person approves. The person drives it with three buttons
+page as a new round. It repeats until that person approves. Feedback that only changes wording or
+removes something stays in the same round (section 5). The person drives it with three buttons
 on the page, or by saying the same thing in the session. While it is open, the page stays watched so
 the buttons can reach this session, and one status comment on the PR says where it stands and how to
 pick it up again. At the end that comment becomes a short
@@ -204,7 +205,8 @@ an element that moves can lose its pins:
   command on it, and a probe showed a press on a header without that attribute posts correctly;
   anchoring on an uncommentable element is unverified. It keeps the same elements every round. Only
   their text changes: the round number in the meta line and, in the Done and Approve buttons, in
-  both their label and their `data-command`, and in the Skip button's `data-command`.
+  both their label and their `data-command`, and in the Skip button's `data-command`. After a light
+  update (section 5) all three `data-command`s also end ` update=U`; a new round drops it.
 - One `<details class="round">` per round, in order, Round 1 first. The current round has `open`.
   When you add a round, remove `open` from the previous one and change nothing else in it. **While
   the review is open, never remove, reorder or rewrite an earlier round.**
@@ -352,7 +354,8 @@ permission to fix or to push.
   do nothing until the person answers;
 - it is anchored on the page header: the `[anchored at]` row is `#hdr`;
 - its whole text equals a command for the **current** round: `ui-review:done round=N`,
-  `ui-review:approve round=N` or `ui-review:skip round=N`, with `N` the current round;
+  `ui-review:approve round=N` or `ui-review:skip round=N`, with `N` the current round; after a light
+  update, followed by ` update=U`, exactly as on the latest published buttons;
 - the thread is unresolved;
 - the review is open and not closing: no round is under way (after Done, until its page is
   published), and no Approve or Skip has been acted on yet.
@@ -393,12 +396,14 @@ page or resolve them on the page.
    are never feedback, and none goes to `pr-fixer`. Any other thread, including one anchored on the
    page header (`#hdr`), is page-level feedback for the round. A thread's `[anchored at]` row reads
    `#r<k>-<entry id> > div:nth-of-type(1) > div:nth-of-type(N)`: the leading `#r<k>-<entry id>` is
-   the screenshot, N=1 its before shot and N=2 its after shot. The `[anchored element]` row drops
+   the screenshot, N=1 its before shot and N=2 its after shot (`#r<k>u<U>-<entry id>` is a light
+   update's picture, an after shot). The `[anchored element]` row drops
    after a republish, so do not rely on it. A comment the page's round notes already record as
    handled is not done again unless its thread has something new; list it as "done in round <k>".
 2. Show the person what you will change before you start: each comment with its screenshot id, and
    the change, or "no change" and why. Say that the fixes go onto <head branch> and are pushed to
-   PR #<N>, and say so if the PR is someone else's. If a comment is unclear, or two contradict each
+   PR #<N>, and say so if the PR is someone else's. Say whether this is **light feedback** (below) or
+   a normal round. If a comment is unclear, or two contradict each
    other, ask about those only, and start on the rest.
 3. Check the working tree is clean: `git status --porcelain`, in the checkout `pr-fixer` will work
    in, must print nothing (it leaves gitignored files out). Otherwise stop and ask the person, so
@@ -432,6 +437,39 @@ page or resolve them on the page.
    reported to the person. You cannot reply
    to or resolve a thread that was not sent to Claude: list those for the person as left open, for them to resolve on the page. Never resolve a thread you did not act on.
 7. Update the status comment (section 4) with the new round and what is still open.
+
+**Light feedback keeps the round open.** It is light when every comment only changes wording or
+removes something on a screen, and touches no figures, permissions, data or behaviour. Anything
+added, moved or working differently, a mix with such a comment, or any doubt: a normal round, as
+above. Light feedback replaces steps 3 to 7 with this, with no `qa-tester` run, no review round and
+no pictures of other screens:
+
+- **Change.** First write in the status comment that round N's update is under way; a later session
+  treats it as a round under way until the page is published. Then step 3, telling `pr-fixer` to run
+  only the tests that name the changed text or the removed part, updating them to match, not the
+  full suite: that runs on the PR's final head. Then read every commit since the head the page shows.
+  If one is not `pr-fixer`'s (a clean merge of the base aside), or does more than reword or remove,
+  it is a normal round after all: run a `pr-reviewer` delta review first, then carry on at step 4.
+- **Run gate.** Ask `pr-reviewer` for a gate check only, not a review, of the new head, giving it the
+  last reviewed head and its gate line (with any `Dependency-only hold` line). A gate check does not
+  move the last reviewed head. Do not install or serve the new head until the gate is `clear`, or a
+  `hold` has its yes as `self-check.md` says.
+- **Picture.** Take one fresh picture of each changed screen yourself, at the width commented on (for
+  a page-level comment, where the change shows best): set the app up and clean it up as sections 1
+  and 6 of `jiannius-qa-tester` say (its own worktree, Herd site and demo database), with section 7's
+  screenshot rules. Save it as `r<k>/s<NN>-<screen>-<desktop|phone>-after-u<U>.png`, `<U>` counting
+  from 1 within the round, and look at it as section 2 says. With no browser in this session, it is a
+  normal round after all: a `pr-reviewer` delta review, then step 4.
+- **Page.** Change nothing already in the current round. Add at its end a note of two or three lines
+  (the screenshot id, what changed, the short SHA) and, per picture, a
+  `<figure id="r<k>u<U>-<entry id>">` holding one `div.shot` like section 3's: branch and short SHA,
+  `data-comment-target`, Comment button. End all three buttons' `data-command` with
+  ` round=N update=U`. Publish as step 5 does.
+- Then steps 6 and 7.
+
+The new `update=U` is what stops an approval of something unseen: an Approve pressed on the old
+buttons, even one that reaches you after the publish, is not the current command. An approval typed
+or pressed while the update is under way does not cover it either: publish, then ask again.
 
 Comments that arrive while a round is under way go into the next one. If `pr-fixer` or `qa-tester`
 stops and reports a problem, tell the person and wait. Do not change code yourself in this skill.
@@ -548,12 +586,15 @@ otherwise handle it as section 3 says.
    fetch the PR branch (`git fetch origin <head branch>`) and fast-forward the local one to it. If
    the local branch has diverged from the remote, stop and ask the person. With no local branch of
    that name, there is nothing to fast-forward.
+6. If the status comment says an update is under way (section 5), finish that first: make any change
+   still missing, read the commits as section 5 says, then the run gate, picture and page.
 
 Then carry on from section 5.
 
 ## Guardrails (role-specific)
 
-- **Main session only.** Agents do the fixing and the testing; this skill changes no code itself.
+- **Main session only.** Agents do the fixing and the testing (a light update's picture aside); this
+  skill changes no code itself.
 - **Watch on while the review is open, stopped when it closes.** The page's buttons reach you only
   through the watch, so keep it armed after every publish, check it at the start of every round and
   when a session continues, and stop it at the close (section 7). A comment that wakes you runs
@@ -563,12 +604,12 @@ Then carry on from section 5.
 - **Private page.** It is not shared unless the person shares it; you never make it public or share
   it yourself.
 - **Local only.** Every round runs against a throwaway worktree of the app, on its own Herd site and
-  its own demo database that `qa-tester` creates and removes, never a production URL, database or
+  its own demo database that `qa-tester` (or, for a light update, you) creates and removes, never a production URL, database or
   data, and never a local copy of one.
 - **One folder.** Screenshots live in the gitignored `storage/app/ui-review/pr-<N>/` and nowhere
   else.
 - **Page commands are exact.** `ui-review:done round=N`, `ui-review:approve round=N` and
-  `ui-review:skip round=N` count only as the whole text of the first comment of an unresolved thread
+  `ui-review:skip round=N` (each ending ` update=U` after a light update) count only as the whole text of the first comment of an unresolved thread
   sent to Claude, anchored on the page header, whose attribution row says `the user (owner)`,
   `posted by the artifact` and `sent to you`, only for the current round, and only while the review
   is open and not closing. Act, resolve, and post no second reply: the automatic one is already
