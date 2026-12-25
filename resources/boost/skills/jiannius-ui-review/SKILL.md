@@ -396,7 +396,8 @@ page or resolve them on the page.
    are never feedback, and none goes to `pr-fixer`. Any other thread, including one anchored on the
    page header (`#hdr`), is page-level feedback for the round. A thread's `[anchored at]` row reads
    `#r<k>-<entry id> > div:nth-of-type(1) > div:nth-of-type(N)`: the leading `#r<k>-<entry id>` is
-   the screenshot, N=1 its before shot and N=2 its after shot. The `[anchored element]` row drops
+   the screenshot, N=1 its before shot and N=2 its after shot (`#r<k>u<U>-<entry id>` is a light
+   update's picture, an after shot). The `[anchored element]` row drops
    after a republish, so do not rely on it. A comment the page's round notes already record as
    handled is not done again unless its thread has something new; list it as "done in round <k>".
 2. Show the person what you will change before you start: each comment with its screenshot id, and
@@ -443,21 +444,27 @@ added, moved or working differently, a mix with such a comment, or any doubt: a 
 above. Light feedback replaces steps 3 to 7 with this, with no `qa-tester` run, no review round and
 no pictures of other screens:
 
-- **Change.** Step 3, and tell `pr-fixer` to run the tests that name the changed text or the removed
-  part, updating them to match. Then read its commits: if they do more than reword or remove, it is a
-  normal round after all, so carry on at step 4 with a `pr-reviewer` delta review too.
+- **Change.** First write in the status comment that round N's update is under way; a later session
+  treats it as a round under way until the page is published. Then step 3, telling `pr-fixer` to run
+  only the tests that name the changed text or the removed part, updating them to match, not the
+  full suite: that runs on the PR's final head. Then read every commit since the head the page shows.
+  If one is not `pr-fixer`'s (a clean merge of the base aside), or does more than reword or remove,
+  it is a normal round after all: run a `pr-reviewer` delta review first, then carry on at step 4.
 - **Run gate.** Ask `pr-reviewer` for a gate check only, not a review, of the new head, giving it the
-  last reviewed head and its gate line (with any `Dependency-only hold` line). Do not install or
-  serve that head until the gate is `clear`, or a `hold` has its yes as `self-check.md` says.
-- **Picture.** Take one fresh picture of each changed screen yourself, at the width commented on:
-  set the app up and clean it up as sections 1 and 6 of `jiannius-qa-tester` say (its own worktree,
-  Herd site and demo database), with section 7's screenshot rules. Save it as
-  `r<N>/s<NN>-<screen>-<desktop|phone>-after-u<U>.png`, `<U>` counting from 1 within the round, and
-  look at it as section 2 says.
-- **Page.** Change nothing already in Round <N>. Add at its end a note of two or three lines (the
-  screenshot id, what changed, the short SHA) and, per picture, a
-  `<figure id="r<N>u<U>-<entry id>">` holding one `div.shot` with `data-comment-target`. End all
-  three buttons' `data-command` with ` round=N update=U`. Publish as step 5 does.
+  last reviewed head and its gate line (with any `Dependency-only hold` line). A gate check does not
+  move the last reviewed head. Do not install or serve the new head until the gate is `clear`, or a
+  `hold` has its yes as `self-check.md` says.
+- **Picture.** Take one fresh picture of each changed screen yourself, at the width commented on (for
+  a page-level comment, where the change shows best): set the app up and clean it up as sections 1
+  and 6 of `jiannius-qa-tester` say (its own worktree, Herd site and demo database), with section 7's
+  screenshot rules. Save it as `r<k>/s<NN>-<screen>-<desktop|phone>-after-u<U>.png`, `<U>` counting
+  from 1 within the round, and look at it as section 2 says. With no browser in this session, it is a
+  normal round.
+- **Page.** Change nothing already in the current round. Add at its end a note of two or three lines
+  (the screenshot id, what changed, the short SHA) and, per picture, a
+  `<figure id="r<k>u<U>-<entry id>">` holding one `div.shot` like section 3's: branch and short SHA,
+  `data-comment-target`, Comment button. End all three buttons' `data-command` with
+  ` round=N update=U`. Publish as step 5 does.
 - Then steps 6 and 7.
 
 The new `update=U` is what stops an approval of something unseen: an Approve pressed on the old
@@ -584,7 +591,8 @@ Then carry on from section 5.
 
 ## Guardrails (role-specific)
 
-- **Main session only.** Agents do the fixing and the testing; this skill changes no code itself.
+- **Main session only.** Agents do the fixing and the testing (a light update's picture aside); this
+  skill changes no code itself.
 - **Watch on while the review is open, stopped when it closes.** The page's buttons reach you only
   through the watch, so keep it armed after every publish, check it at the start of every round and
   when a session continues, and stop it at the close (section 7). A comment that wakes you runs

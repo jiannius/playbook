@@ -317,7 +317,8 @@ leave its `before` as `null` and say why in `before_note`. Fill in each `before`
 commits that may not be on the remote yet, so create the worktree from the local branch
 (`git worktree add --detach <path> <head branch>`) and never reset it to the remote. If the local
 branch and the PR have diverged, stop and report. Take "after" shots only,
-of the screens the task lists; each one's "before" is the previous round's "after".
+of the screens the task lists; each one's "before" is the previous round's "after", or, where a UI
+review's light update pictured that screen and width since (`-after-u<U>.png`), the latest of those.
 
 ### The manifest
 
