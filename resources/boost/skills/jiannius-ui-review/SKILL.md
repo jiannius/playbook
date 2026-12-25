@@ -587,7 +587,7 @@ otherwise handle it as section 3 says.
    the local branch has diverged from the remote, stop and ask the person. With no local branch of
    that name, there is nothing to fast-forward.
 6. If the status comment says an update is under way (section 5), finish that first: make any change
-   still missing, then the run gate, picture and page.
+   still missing, read the commits as section 5 says, then the run gate, picture and page.
 
 Then carry on from section 5.
 

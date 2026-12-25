@@ -671,7 +671,8 @@ it('does not let an Approve from before a light update approve it', function () 
         ->toContain('an Approve pressed on the old buttons, even one that reaches you after the publish, is not the current command')
         ->toContain('An approval typed or pressed while the update is under way does not cover it either')
         ->toContain('a later session treats it as a round under way until the page is published')
-        ->toContain('If the status comment says an update is under way (section 5), finish that first');
+        ->toContain('If the status comment says an update is under way (section 5), finish that first')
+        ->toContain('make any change still missing, read the commits as section 5 says, then the run gate');
 });
 
 it('carries a light update\'s picture into the comments and into the next round', function () {
