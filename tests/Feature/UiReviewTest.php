@@ -650,3 +650,30 @@ it('names no other repo, product or person in the shipped review files', functio
         expect(preg_match('/\b'.$person.'\b|\b'.$repo.'\b|\/Users\/|~\//i', $text))->toBe(0, "{$file} names a person, a repo or a machine path");
     }
 });
+
+it('keeps the round open for light feedback, and a normal round for anything else or in doubt', function () {
+    expect(uiReviewText('resources/boost/skills/jiannius-ui-review/SKILL.md'))
+        ->toContain('every comment only changes wording or removes something on a screen, and touches no figures, permissions, data or behaviour')
+        ->toContain('Anything added, moved or working differently, a mix with such a comment, or any doubt: a normal round')
+        ->toContain('with no `qa-tester` run, no review round and no pictures of other screens')
+        ->toContain('run the tests that name the changed text or the removed part')
+        ->toContain('Ask `pr-reviewer` for a gate check only, not a review')
+        ->toContain('Take one fresh picture of each changed screen yourself');
+});
+
+it('does not let an Approve from before a light update approve it', function () {
+    expect(uiReviewText('resources/boost/skills/jiannius-ui-review/SKILL.md'))
+        ->toContain('End all three buttons\' `data-command` with ` round=N update=U`')
+        ->toContain('followed by ` update=U`, exactly as on the latest published buttons')
+        ->toContain('an Approve pressed on the old buttons, even one that reaches you after the publish, is not the current command')
+        ->toContain('An approval typed or pressed while the update is under way does not cover it either');
+});
+
+it('does not ask for the review that light feedback skips, anywhere else', function () {
+    foreach (['resources/claude/rules/self-check.md', 'resources/boost/skills/jiannius-dev/SKILL.md'] as $file) {
+        expect(uiReviewText($file))->toContain('needs no review either, only its gate check');
+    }
+
+    expect(uiReviewText('resources/claude/agents/pr-reviewer.md'))
+        ->toContain('A task asking for a gate check only (light feedback in `jiannius-ui-review`) reviews no code either');
+});
