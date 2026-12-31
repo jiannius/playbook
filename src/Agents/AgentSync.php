@@ -84,7 +84,7 @@ class AgentSync
             $output->writeln(sprintf('  %s %s', HookSettings::PATH, $this->settings->sync()));
         } catch (Throwable $e) {
             $output->writeln(sprintf(
-                '<comment>warning:</comment> %s: %s. Left alone, so pushes to main and dev are not blocked here.',
+                '<comment>warning:</comment> %s: %s. Left alone: playbook cannot manage the push block in this file.',
                 HookSettings::PATH,
                 $e->getMessage()
             ));

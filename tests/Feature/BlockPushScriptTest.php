@@ -188,6 +188,7 @@ it('lets a push elsewhere through, from a feature branch', function (string $com
     'git push origin feature > main',
     'git push origin feature >> dev',
     'git push origin feature 2>/dev/null',
+    'git push origin feature > "log-$(date +%s).txt"',
     'git push origin feature &>main',
     'git push origin feature # main',
     'git checkout -- push.txt && git push',
@@ -231,6 +232,9 @@ it('refuses a bare push or HEAD on main and dev', function (string $branch, stri
     'git push > log.txt',
     'git push &>log.txt',
     'git push 2>/dev/null',
+    'git push > "$(mktemp)"',
+    'git push 2> "$(mktemp)"',
+    'git push --force > "$(date).log" 2>&1',
 ]);
 
 it('lets tags and a feature branch through from main', function (string $command) {

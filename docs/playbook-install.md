@@ -594,8 +594,9 @@ the check reads frontmatter instead of comparing filenames.
 **Opting out.**
 
 - **A repo:** `config/playbook.php` carries `agents.enabled` (false renders nothing, removes the
-  managed directories and checks nothing) and `agents.except` (a list of agent names). It is
-  not in `boost.json`, because an interactive `boost:install` deletes that file.
+  managed directories and checks nothing) and `agents.except` (a list of agent names). The push
+  block is the exception to both: it has no opt-out, so it is still written and checked. Neither
+  setting is in `boost.json`, because an interactive `boost:install` deletes that file.
 - **One person:** deny `Agent(<name>)` in their own settings.
 - **A model cap:** set `CLAUDE_CODE_SUBAGENT_MODEL` with `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1`.
 - **Removing `claude_code` from `boost.json`** stops the sync and the check, but does not remove

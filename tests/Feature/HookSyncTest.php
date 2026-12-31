@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\Artisan;
 use Jiannius\Playbook\Agents\HookSettings;
 use Jiannius\Playbook\Support\Repo;
 
@@ -267,9 +268,11 @@ it('leaves a symlinked settings.json and its target alone', function () {
     file_put_contents($dir.'/elsewhere.json', '{}');
     symlink($dir.'/elsewhere.json', $dir.'/.claude/settings.json');
 
-    $this->artisan('playbook:sync')->assertExitCode(0)->expectsOutputToContain('is a symlink');
-
-    expect(is_link($dir.'/.claude/settings.json'))->toBeTrue()
+    expect(Artisan::call('playbook:sync'))->toBe(0)
+        ->and(Artisan::output())
+        ->toContain('is a symlink')
+        ->toContain('playbook cannot manage the push block in this file')
+        ->and(is_link($dir.'/.claude/settings.json'))->toBeTrue()
         ->and(file_get_contents($dir.'/elsewhere.json'))->toBe('{}');
 });
 

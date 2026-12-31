@@ -377,7 +377,7 @@ on `boost:update`, and installs none of the `jiannius-*` skills.
 ```bash
 php -v
 grep -E '"(illuminate/support|orchestra/testbench|laravel/boost)"' composer.json
-git check-ignore -v .claude/skills .claude/agents .claude/rules boost.json AGENTS.md 2>/dev/null || echo 'not ignored — good'
+git check-ignore -v .claude/skills .claude/agents .claude/rules .claude/hooks .claude/settings.json boost.json AGENTS.md 2>/dev/null || echo 'not ignored — good'
 ```
 
 | What you see | What to do |

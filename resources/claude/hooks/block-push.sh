@@ -144,7 +144,8 @@ inner() {
 
     local outside=$dir
     scan "$1"
-    dir=$outside redirect=
+    dir=$outside
+    [ -n "$has" ] || redirect=
 }
 
 # The word in hand is an argument, a redirection's target or a heredoc's delimiter.
