@@ -4,7 +4,7 @@ How the standard reaches a repo, what Laravel Boost already handles, and the fou
 gaps `playbook` fills.
 
 Status: **adopted and delivering.** Guidelines, `playbook:check`, the five reusable workflows, the
-five skills and the Claude Code task agents exist; the package resolves from Packagist; and the app skeleton installs it and
+five skills, the Claude Code task agents and the push block exist; the package resolves from Packagist; and the app skeleton installs it and
 runs the whole chain in CI. See the README's Status for where each piece stands and what is next.
 
 > **Revised 2026-08-28.** An earlier draft specified a full renderer — agent registry, multi-target
@@ -452,74 +452,80 @@ Put the explanation in a table beside the block instead — it reads better anyw
 asserts the installed copy is byte-identical to the source, so a reintroduced `#` comment fails
 CI here rather than quietly degrading what teammates get.
 
-### 3. `.claude/settings.json` — permissions *and* hooks
+### 3. `.claude/settings.json` — the push block, built
 
-Two things share one mechanism, because both are keys in the same file.
+A Claude Code session in a repo on playbook cannot `git push` straight to `main` or `dev`. It is a
+`PreToolUse` hook on the Bash tool: it reads the command before it runs, refuses it when the push
+goes to `main` or `dev`, and says to push the feature branch and open a pull request instead. A
+repo that works straight from `main` gets the same rule, and so does a package: a pull request is
+the way there too.
 
-**Hooks.** A hook is nothing more than an event, an optional matcher, and a shell command:
+**What is rendered where.** `playbook:sync`, and so `boost:update`, writes two things wherever
+Claude Code is enabled in `boost.json`. Both are committed.
 
-```json
-{ "hooks": { "SessionStart": [{
-    "matcher": "startup|clear|compact",
-    "hooks": [{ "type": "command", "command": "…", "shell": "bash" }] }] } }
-```
+- `.claude/hooks/playbook/block-push.sh`, a managed directory like the agents' (see 4). The script
+  is bash and git only, so it needs nothing installed.
+- One group under `hooks.PreToolUse` in `.claude/settings.json`, with the matcher `Bash`. Its
+  command runs the script through `$CLAUDE_PROJECT_DIR`, so a session standing in a subfolder is
+  covered. It does nothing when the script is missing, and never exits non-zero when the script is
+  broken, because a hook that exits 2 blocks every Bash command.
 
-The *trigger* is Claude-specific; the *command it runs* is ordinary shell and entirely
-vendor-neutral. So the logic belongs in a real command that three things can call:
+There is no opt-out: neither `agents.enabled` nor `agents.except` applies to it.
 
-| Trigger | Reach | Role |
+**What happens to the hooks and settings already there.** The file is the project's own, so it is
+spliced as text and never re-encoded: its other keys, its own hooks (a `PreToolUse` group on `Bash`
+included), its permissions, indentation and line endings stay byte for byte, and ours is appended
+as its own group. An altered copy of ours, meaning any other hook that runs that script, is
+replaced. A file that is not valid JSON, is not an object, has `hooks` or `hooks.PreToolUse` of the
+wrong type, or is a symlink is reported and never written.
+
+**What it refuses.** `main` and `dev` only: not `master`. A refspec that lands on either (`main`,
+`HEAD:main`, `+main`, `--delete dev`), `--all`, `--branches`, `--mirror`, the matching refspec `:`,
+and a bare push or `HEAD` from `main` or `dev`, or a bare push from a branch whose upstream is one
+of them. `--dry-run` is treated the same. Push text inside a quoted string or a heredoc body is not
+a push, so a commit message can name one. It follows `cd` and `git -C`. When it cannot tell where a
+push goes (a variable or substitution in the remote or refspec, an unknown directory, a `git
+checkout` or `git switch` earlier in the command), it lets the command through and says so. It only
+ever refuses or stays out of the way: it never approves a command, so permission prompts are
+unchanged.
+
+**No deny rules.** A `permissions.deny` pattern cannot see the current branch or its upstream, so it
+cannot judge a bare `git push`, and it cannot say "open a pull request instead". playbook writes
+none, and the project's deny list stays its own.
+
+**A seatbelt, not a lock.** It guards against mistakes. A push made by a script, a git alias,
+`bash -c`, behind a command such as `timeout` or `xargs`, or through the GitHub API is not seen, and
+neither is one from another editor or a terminal. A person who means to push to `main` or `dev`
+types the command there. It binds Claude Code only, a hook is inert until the folder is trusted, and
+anyone with commit access can edit the settings file. A rule that has to hold for everyone belongs
+in branch protection and CI.
+
+**What `playbook:check` verifies.**
+
+| State | Row | Exit |
 |---|---|---|
-| Claude Code hook | Claude Code only | Fast feedback mid-session |
-| git `pre-commit` | any editor, any AI, none | Local gate — the vendor-neutral one |
-| CI | everyone, unavoidable | The actual gate |
+| Claude Code not enabled in `boost.json` | skipped | 0 |
+| The script is absent | MISSING | 1 |
+| The script differs from its source, or it or its directory is a symlink | STALE | 1 |
+| Another file in `.claude/hooks/playbook/` | RETIRED | 1 |
+| The settings entry is missing or changed | STALE | 1 |
+| `settings.json` is one sync cannot edit (see above) | BROKEN | 2 |
+| The script or `settings.json` is gitignored and untracked | IGNORED | 2 |
 
-Because the definition is three lines of JSON, hooks do not need a marketplace or a repo of
-their own — playbook renders them into `.claude/settings.json` like any other target.
+**Restart Claude Code once** after the first pull: hooks are read at startup.
 
-Candidate hooks, and where each really belongs:
+#### Other hooks, not built
+
+The mechanism takes more. A hook is an event, an optional matcher and a shell command, and the
+command is vendor-neutral, so its logic belongs in something three things can call: the Claude Code
+hook (fast feedback mid-session), a git `pre-commit` (any editor, or none) and CI (the actual gate).
 
 | Candidate | Verdict |
 |---|---|
 | `SessionStart` staleness nudge — "agent files stale, run `boost:update`" | **Keep.** In-session speed; CI stays the gate, at the release PR |
-| `PreToolUse` block prod commands — deny `migrate` / `db:*` on a non-local connection | **Keep**, with the caveat below |
+| `PreToolUse` block prod commands — deny `migrate` / `db:*` on a non-local connection | **Keep**, though the real control is not having production credentials on dev machines |
 | `PostToolUse` lint the edited file | → git `pre-commit`. Covers everyone; the hook is only faster |
 | `PreToolUse` secret guard | → `gitleaks` in CI + `pre-commit`. Portable and better. **The CI half is built** — see 1b; the pre-commit half is not |
-
-Caveat on the prod guard: it binds Claude Code only. A teammate in Cursor typing
-`php artisan migrate` is stopped by nothing. **The real control is not having production
-credentials on dev machines** — the hook is a seatbelt, not a lock.
-
-And note that project-level hooks are gated behind workspace trust: a hook shipped by *any*
-route is inert until the teammate's environment trusts it. That is the "silently not
-enforced" risk, and the reason CI must remain the real gate.
-
-**Permissions** — proposal, unadopted
-
-The skeleton clones `.claude/settings.json` once, so a future org-wide `deny` never reaches repos
-already created. `composer update` alone cannot fix this: `vendor/` is inert — verified, a skill in
-`vendor/…/skills/` is not listed by Claude Code while an identical one in `.claude/skills/` is.
-
-JSON has no comments, so the managed region is a **key**, not a marker pair:
-
-```json
-{
-  "permissions": {
-    "deny":  ["…"],
-    "allow": ["…"]
-  },
-  "_playbook": { "version": "1.4.2", "sha": "a1b2c3d4" }
-}
-```
-
-- `permissions.deny` is owned outright by playbook and replaced wholesale.
-- `permissions.allow` and every other key belong to the project, never touched.
-
-Two ceilings to accept before adopting:
-
-1. **A repo-level deny is editable by anyone with commit access.** A deny that genuinely cannot be
-   overridden must be admin-deployed managed settings on the machine, which does not ride composer.
-2. **It binds Claude Code only.** A teammate in Cursor is not gated. Any org-wide safety rule needs
-   a CI check as well — the portable half, and the only half that holds for every editor.
 
 ### 4. Task agents — built
 
@@ -529,8 +535,8 @@ says when to hand work to each. Each agent pins its own model and effort, which 
 ship them at all.
 
 **Why playbook writes these files itself.** Boost has no subagent support, and `vendor/` is inert
-(verified for skills under "Permissions" above). The files have to be copied into the repo, so
-playbook does the copying.
+(verified: a skill in `vendor/…/skills/` is not listed by Claude Code while an identical one in
+`.claude/skills/` is). The files have to be copied into the repo, so playbook does the copying.
 
 **Where they live.**
 
@@ -592,8 +598,8 @@ the check reads frontmatter instead of comparing filenames.
 - **One person:** deny `Agent(<name>)` in their own settings.
 - **A model cap:** set `CLAUDE_CODE_SUBAGENT_MODEL` with `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1`.
 - **Removing `claude_code` from `boost.json`** stops the sync and the check, but does not remove
-  what was already written: the agents and the rule stay in `.claude/` until someone deletes them
-  by hand.
+  what was already written: the agents, the rules and the push block stay in `.claude/` until someone
+  deletes them by hand.
 
 **Overriding one agent.** Opt out of it in `config/playbook.php`, then commit your own
 `.claude/agents/<name>.md` anywhere outside `playbook/`. The check reports it as overridden by the
@@ -746,7 +752,7 @@ using a different editor.
 ## Still to confirm
 
 
-- Nothing outstanding. Skills ship at `resources/boost/skills/`; playbook owns `permissions.deny`.
+- Nothing outstanding. Skills ship at `resources/boost/skills/`.
 
 ## Reference
 

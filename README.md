@@ -23,9 +23,9 @@ format and adds only the enforcement Boost lacks. See
 | **Coordinator rule** | For a repo session that has a coordinator session: whom it reports to, what a coordinator message can and cannot do (its one yes on a run gate `hold`: dependency installs, and their merge into `dev`, where your own `~/.claude/CLAUDE.md` allows it), and who merges what. Inert without a coordinator; written to .claude/rules/playbook/coordinator.md |
 | **Team rules file** | `resources/team-rules.md`: the same team rules with no stack in them, for a repo that cannot run playbook. A repo that cannot run playbook imports it with one line in its gitignored `CLAUDE.local.md`; a repo on playbook must not |
 | **Session wrap-up** | Closing a session cleanly: what Claude Code's exit leaves behind — leftover files, switched settings, unsettled git, the handoff |
-| **`playbook:check`** | The CI gate. Fails when a repo's agent files are stale, when its installed skills or task agents have drifted, and when they are gitignored so a clone would never see them |
+| **`playbook:check`** | The CI gate. Fails when a repo's agent files are stale, when its installed skills, task agents or push block have drifted, and when they are gitignored so a clone would never see them |
 | **Reusable CI** | `uses: jiannius/playbook/.github/workflows/…@v0` |
-| **Hooks** | Claude Code hook definitions, rendered into `.claude/settings.json` |
+| **Hooks** | The push block: a Claude Code hook that refuses a `git push` to `main` or `dev`, rendered into `.claude/hooks/playbook/` and `.claude/settings.json` by boost:update. It guards against mistakes, [not a lock](docs/playbook-install.md#3-claudesettingsjson--the-push-block-built) |
 | **Adoption** | [`docs/adopting.md`](docs/adopting.md) — six steps to put an existing app on the standard, and the traps real repos actually had; and the same for a Testbench package, whose `playbook:check` runs through `vendor/bin/testbench` |
 | **The map** | This README — where each piece of the system lives and why |
 | **Onboarding** | `ONBOARDING.md` — what to do in your first hour |
@@ -122,7 +122,7 @@ for delivery and enforcement. Against it:
 **Built** — org rules as a Boost guideline (`resources/boost/guidelines/core.blade.php`);
 `playbook:check` and its tests; five reusable CI workflows; the five repo-scoped skills at
 `resources/boost/skills/`; the eleven task agents at `resources/claude/` and `playbook:sync`, which
-writes them and which `boost:update` runs for you; package mode, so a Testbench package can adopt all of it (v0.7.2, [how](docs/adopting.md#adopting-playbook-in-a-testbench-package)). On Packagist since 2026-08-30. The current version is whichever is
+writes them and which `boost:update` runs for you; the push block, which the same command installs; package mode, so a Testbench package can adopt all of it (v0.7.2, [how](docs/adopting.md#adopting-playbook-in-a-testbench-package)). On Packagist since 2026-08-30. The current version is whichever is
 latest on the [releases page](https://github.com/jiannius/playbook/releases). The `v0` branch
 follows each release, so workflows called at `@v0` stay current. [`CHANGELOG.md`](CHANGELOG.md)
 ships in the package with each release's upgrade steps; add the new entry in the release PR.
@@ -141,9 +141,9 @@ limit needs to be increased"*. Jobs were created, assigned nothing, and failed i
 having run no steps. Public repos are unmetered, so playbook's own CI never saw it. Worth keeping
 in the record: a job that dies that fast, before checkout, is a billing state and not a code result.
 
-**Next, in order** — paste the org instructions; then hooks and the `permissions.deny` render
-target. The two marketplace copies of `jiannius-dev` and `jiannius-qa-tester` are retired
-(claude-plugins PR #10, which retired them).
+**Next, in order** — paste the org instructions; then the other candidate hooks
+([spec](docs/playbook-install.md#other-hooks-not-built)). The two marketplace copies of
+`jiannius-dev` and `jiannius-qa-tester` are retired (claude-plugins PR #10, which retired them).
 
 [`docs/adopting.md`](docs/adopting.md) is written and verified against the first host app: it is the
 repo-facing guide, six steps with the pre-flight commands that decide the inputs. `ONBOARDING.md` —

@@ -19,7 +19,7 @@ read now than as a red build later.
 php -r 'echo json_decode(file_get_contents("composer.json"))->require->{"laravel/framework"}, PHP_EOL;'
 composer audit --locked --format=summary
 git check-ignore -v .claude/skills 2>/dev/null || echo 'not ignored — good'
-git check-ignore -v .claude/agents .claude/rules 2>/dev/null || echo 'not ignored — good'
+git check-ignore -v .claude/agents .claude/rules .claude/hooks .claude/settings.json 2>/dev/null || echo 'not ignored — good'
 git branch -a | grep -E '(^|/)dev$' || echo 'no dev branch'
 ls tests/Browser 2>/dev/null || echo 'no browser tests'
 grep -A1 '"laravel/boost"' composer.lock | head -2
@@ -31,7 +31,7 @@ grep -E '"laravel/(boost|mcp|roster)"' composer.json || echo 'none named in comp
 | `laravel/framework` below `^13.0` | **Stop.** playbook requires `illuminate/support ^13.0`. Upgrade first; there is no partial adoption |
 | Advisories reported | You will want `check-audit: false` for the first PR, plus an issue to clear them |
 | `.claude/skills` is ignored | Step 3 is not optional for you. This is the most common finding |
-| `.claude/agents` or `.claude/rules` is ignored | Same as above: step 3 is not optional, and the task agents never reach a clone |
+| `.claude/agents`, `.claude/rules`, `.claude/hooks` or `.claude/settings.json` is ignored | Same as above: step 3 is not optional, and the task agents and the push block never reach a clone |
 | No `dev` branch | Pass `base-branch: main` in step 5 |
 | `tests/Browser` exists | Pass `browser-tests: true`, or the suite dies on `PlaywrightNotInstalledException` |
 | `laravel/boost` locked below 2.10.3 | Step 1's `-w` will move it. playbook requires `^2.10.3`; without `-w` you get an older playbook. Boost 2.10.3 or later allows `laravel/mcp` 1.x, so composer usually picks it, and requires `laravel/roster` 1.x. Both are major versions, so expect them in the dry-run |
@@ -109,7 +109,7 @@ long as the list is non-empty. `playbook:check` exits 2 if you get this wrong.
 Check first:
 
 ```bash
-git check-ignore -v .claude/skills .claude/agents .claude/rules
+git check-ignore -v .claude/skills .claude/agents .claude/rules .claude/hooks .claude/settings.json
 ```
 
 If that prints a rule, fix it. `.gitignore` lines like `/.claude` are common and they break the
@@ -121,14 +121,15 @@ reach someone who never runs composer.
 Ignore only the per-person files:
 
 ```gitignore
-# Per-person Claude state only. NOT .claude/skills/, .claude/agents/ or .claude/rules/ — those
-# are committed on purpose, so a teammate who only ever runs `git clone` still gets them.
+# Per-person Claude state only. NOT .claude/skills/, .claude/agents/, .claude/rules/,
+# .claude/hooks/ or .claude/settings.json — those are committed on purpose, so a teammate who
+# only ever runs `git clone` still gets them.
 /.claude/settings.local.json
 /.claude/worktrees
 /.claude/projects
 ```
 
-`playbook:check` exits 2 on an ignored-and-untracked skills, agents or rules path. Ignored *and*
+`playbook:check` exits 2 on an ignored-and-untracked skills, agents, rules, hooks or settings path. Ignored *and*
 force-added is accepted — a tracked file is committed whatever the pattern says.
 
 **Commit `boost.json` too.** If it is ignored, a fresh worktree or CI checkout has none, so
@@ -142,8 +143,16 @@ php artisan boost:update
 php artisan playbook:check     # expect: exit 0
 ```
 
-Then commit every half — the agent files, `.claude/skills/`, **and** `.claude/agents/` with
-`.claude/rules/`, where the task agents and their routing rule land.
+Then commit every part — the agent files, `.claude/skills/`, `.claude/agents/` with
+`.claude/rules/`, where the task agents and their rules land, **and** `.claude/hooks/` with
+`.claude/settings.json`, which hold the push block.
+
+**The push block.** `boost:update` adds `.claude/hooks/playbook/block-push.sh` and one `PreToolUse`
+entry in `.claude/settings.json`, leaving the rest of that file as it was. From then on a Claude Code
+session cannot `git push` to `main` or `dev`; it is told to push its branch and open a pull request.
+A repo that works straight from `main` gets the same rule. Restart Claude Code once after it
+arrives. It guards against mistakes and is not a lock: [what it does and does not
+see](playbook-install.md#3-claudesettingsjson--the-push-block-built).
 
 Boost 2.10 and later send the guidelines to `AGENTS.md` for every agent, Claude Code included, and playbook
 requires 2.10.3. Claude Code skips `AGENTS.md` whenever a `CLAUDE.md` exists, so make the one-time move:
@@ -170,7 +179,9 @@ What the exit codes mean:
 | 1 | Stale: agent file behind, or an installed skill missing or drifted | `boost:update`, commit |
 | 1 | A task agent or the routing rule is missing, drifted, symlinked or retired | `boost:update`, commit |
 | 2 | Misconfigured: no `skills` list, ignored skills path, Boost not set up, or `CLAUDE.md` not importing `AGENTS.md` | Steps 2–4. `boost:update` cannot fix this |
+| 1 | The push block's script or settings entry is missing, changed or retired | `boost:update`, commit |
 | 2 | A CLASH (one of your own agents has the same `name` as one of ours), or gitignored agents or rules | Opt out of ours or delete yours; stop ignoring `.claude/agents` and `.claude/rules` |
+| 2 | A `.claude/settings.json` that is not valid JSON, has `hooks` of the wrong type or is a symlink, or a gitignored push block | Fix the file or stop ignoring it, then `boost:update` |
 
 ## 5. Call the shared CI
 
@@ -317,7 +328,7 @@ Never a token shared without an owner. The secret is never pasted into chat, an 
 
 ## Opting out of a task agent
 
-The task agents are on for every repo with Claude Code enabled. Three ways to change that:
+The push block has no opt-out. The task agents are on for every repo with Claude Code enabled. Three ways to change that:
 
 - **Repo-wide.** In `config/playbook.php` (publish it with
   `php artisan vendor:publish --tag=playbook-config`), set `agents.except` to a list of names, for
@@ -334,7 +345,7 @@ The task agents are on for every repo with Claude Code enabled. Three ways to ch
 
 - The task agents are in `.claude/agents/playbook/`, with their routing rule in
   `.claude/rules/playbook/`. Each teammate restarts Claude Code once after their first pull: a
-  new agents directory is only picked up at startup.
+  new agents directory, and new hooks, are only picked up at startup.
 - The five repo-scoped skills — `jiannius-dev`, `jiannius-qa-tester`, `jiannius-use-cases`,
   `jiannius-wrap-up` and, for Claude Code only, `jiannius-ui-review` — are now in the session for
   anyone working in this repo, from `.claude/skills/`. Running `jiannius-use-cases` is optional:
@@ -440,11 +451,12 @@ vendor/bin/testbench boost:update
 vendor/bin/testbench playbook:check     # expect: exit 0
 ```
 
-Commit `boost.json`, `AGENTS.md`, `CLAUDE.md`, `.claude/skills/`, `.claude/agents/` and
-`.claude/rules/`.
+Commit `boost.json`, `AGENTS.md`, `CLAUDE.md`, `.claude/skills/`, `.claude/agents/`,
+`.claude/rules/`, `.claude/hooks/` and `.claude/settings.json`. A package gets the same
+[push block](#4-render-and-commit) as an app.
 
-Restart Claude Code in the package once after `boost:update`, as an app's sessions do: new skills
-and agents are only picked up at startup.
+Restart Claude Code in the package once after `boost:update`, as an app's sessions do: new skills,
+agents and hooks are only picked up at startup.
 
 ### 5. Stay current
 
@@ -528,5 +540,5 @@ same `post-update-cmd` does on every local `composer update`, and commit the res
   and three skills are not (`jiannius-qa-tester`, `jiannius-ui-review`, `jiannius-use-cases`). They
   need a served app or a real database. A package's UI is checked in the consuming app's PR. That
   includes Atom, the component library.
-- A package gets seven agents, the routing rules, the guidelines, and the `jiannius-dev` and
-  `jiannius-wrap-up` skills.
+- A package gets seven agents, the routing rules, the push block, the guidelines, and the
+  `jiannius-dev` and `jiannius-wrap-up` skills.
