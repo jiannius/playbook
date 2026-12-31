@@ -11,6 +11,26 @@ allow `0.6.0`. A minor release means raising the constraint. A patch release arr
 
 Upgrading across several minors? Do each minor's **Upgrading** steps in order, oldest first.
 
+## Unreleased
+
+### Added
+
+- **A Claude Code session can no longer push straight to `main` or `dev`.** A hook on the Bash tool
+  refuses the push and says to push the branch and open a pull request. It also covers a repo that
+  works straight from `main`, and packages. There is no opt-out. A person who means to push there
+  types the command in their own terminal. It guards against mistakes and is not a lock
+  ([what it does not see](docs/playbook-install.md#3-claudesettingsjson--the-push-block-built)).
+  `playbook:check` now fails when the hook is missing or changed.
+
+### Upgrading
+
+1. `composer update jiannius/playbook`, then `php artisan boost:update` (in a package,
+   `vendor/bin/testbench boost:update`).
+2. Commit the result, including `.claude/settings.json` and `.claude/hooks/`. If git ignores either,
+   stop ignoring it first. If `boost:update` warns that it left `settings.json` alone, fix the file
+   and run it again.
+3. Restart Claude Code once.
+
 ## v0.7.10 — 2026-12-25
 
 ### Changed

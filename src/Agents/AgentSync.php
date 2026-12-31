@@ -7,9 +7,10 @@ namespace Jiannius\Playbook\Agents;
 use Jiannius\Playbook\Support\Repo;
 use Laravel\Boost\Support\Config;
 use Symfony\Component\Console\Output\OutputInterface;
+use Throwable;
 
 /**
- * Writes this repo's Claude Code task agents and routing rule.
+ * Writes this repo's Claude Code task agents, rules and push block.
  *
  * Used by `playbook:sync` and by the listener that runs it after boost:update. It never
  * fails the run over a clash or a warning: `playbook:check` is the gate.
@@ -24,6 +25,7 @@ class AgentSync
     public function __construct(
         private readonly Config $config,
         private readonly ManagedDirectory $directory = new ManagedDirectory,
+        private readonly HookSettings $settings = new HookSettings,
     ) {}
 
     public function run(OutputInterface $output): int
@@ -56,6 +58,13 @@ class AgentSync
             AgentCatalog::rules()
         ));
 
+        $this->report($output, AgentCatalog::HOOKS_DIR, $this->directory->sync(
+            Repo::path(AgentCatalog::HOOKS_DIR),
+            AgentCatalog::hooks()
+        ));
+
+        $this->syncSettings($output);
+
         $this->reportClashes($output);
 
         foreach (AgentCatalog::unknownExclusions() as $name) {
@@ -66,6 +75,20 @@ class AgentSync
         }
 
         return self::OK;
+    }
+
+    /** A settings file playbook cannot edit is reported, and never fails boost:update. */
+    private function syncSettings(OutputInterface $output): void
+    {
+        try {
+            $output->writeln(sprintf('  %s %s', HookSettings::PATH, $this->settings->sync()));
+        } catch (Throwable $e) {
+            $output->writeln(sprintf(
+                '<comment>warning:</comment> %s: %s. Left alone: playbook cannot manage the push block in this file.',
+                HookSettings::PATH,
+                $e->getMessage()
+            ));
+        }
     }
 
     /**

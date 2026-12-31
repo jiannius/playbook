@@ -28,6 +28,9 @@ final class AgentCatalog
     /** Where the routing rule lands in a repo. Everything directly inside is playbook's. */
     public const RULES_DIR = '.claude/rules/playbook';
 
+    /** Where the hook scripts land in a repo. Everything directly inside is playbook's. */
+    public const HOOKS_DIR = '.claude/hooks/playbook';
+
     public static function enabled(): bool
     {
         return (bool) config('playbook.agents.enabled', true);
@@ -88,6 +91,23 @@ final class AgentCatalog
         }
 
         return $rules;
+    }
+
+    /**
+     * The hook scripts every Claude Code repo gets. There is no opt-out, so neither setting in
+     * config/playbook.php applies.
+     *
+     * @return array<string, string> filename => absolute path to its source
+     */
+    public static function hooks(): array
+    {
+        $hooks = [];
+
+        foreach (self::sources('hooks', 'sh') as $name => $path) {
+            $hooks[$name.'.sh'] = $path;
+        }
+
+        return $hooks;
     }
 
     /**
@@ -171,15 +191,15 @@ final class AgentCatalog
      *
      * @return array<string, string> filename without extension => absolute path
      */
-    private static function sources(string $kind): array
+    private static function sources(string $kind, string $extension = 'md'): array
     {
         $sources = [];
-        $files = glob(dirname(__DIR__, 2).'/resources/claude/'.$kind.'/*.md') ?: [];
+        $files = glob(dirname(__DIR__, 2).'/resources/claude/'.$kind.'/*.'.$extension) ?: [];
 
         sort($files);
 
         foreach ($files as $path) {
-            $sources[basename($path, '.md')] = $path;
+            $sources[basename($path, '.'.$extension)] = $path;
         }
 
         return $sources;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Jiannius\Playbook\Tests;
 
+use Jiannius\Playbook\Agents\HookSettings;
 use Jiannius\Playbook\PlaybookServiceProvider;
 use Jiannius\Playbook\Support\Repo;
 use Laravel\Boost\BoostServiceProvider;
@@ -161,8 +162,9 @@ abstract class TestCase extends BaseTestCase
     }
 
     /**
-     * Copy the packaged task agents and their rule into .claude/ the way playbook:sync would,
-     * so a fixture testing another half of playbook:check is not also failing this one.
+     * Copy the packaged task agents, their rules and the push block into .claude/ the way
+     * playbook:sync would, so a fixture testing another half of playbook:check is not also
+     * failing this one.
      *
      * @param  string|null  $contents  replaces the bytes of every file written, to fake drift
      * @return array<string, string> filename => the installed path
@@ -182,7 +184,19 @@ abstract class TestCase extends BaseTestCase
             }
         }
 
+        $this->installPushBlock($dir);
+
         return $installed;
+    }
+
+    protected function installPushBlock(string $dir): void
+    {
+        is_dir($dir.'/.claude/hooks/playbook') || mkdir($dir.'/.claude/hooks/playbook', 0755, true);
+        copy(dirname(__DIR__).'/resources/claude/hooks/block-push.sh', $dir.'/'.HookSettings::SCRIPT);
+
+        file_put_contents($dir.'/'.HookSettings::PATH, json_encode(['hooks' => ['PreToolUse' => [
+            ['matcher' => 'Bash', 'hooks' => [['type' => 'command', 'command' => HookSettings::COMMAND]]],
+        ]]], JSON_PRETTY_PRINT));
     }
 
     /**
