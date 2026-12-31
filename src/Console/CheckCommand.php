@@ -7,6 +7,7 @@ namespace Jiannius\Playbook\Console;
 use Illuminate\Console\Command;
 use Illuminate\Support\Collection;
 use Jiannius\Playbook\Agents\AgentCatalog;
+use Jiannius\Playbook\Agents\HookSettings;
 use Jiannius\Playbook\Agents\ManagedDirectory;
 use Jiannius\Playbook\Support\Repo;
 use Laravel\Boost\Contracts\SupportsGuidelines;
@@ -19,7 +20,7 @@ use Laravel\Boost\Support\Config;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Throwable;
 
-#[AsCommand('playbook:check', 'Verify this repo\'s agent files, installed skills and task agents match the current Jiannius playbook')]
+#[AsCommand('playbook:check', 'Verify this repo\'s agent files, installed skills, task agents and push block match the current Jiannius playbook')]
 class CheckCommand extends Command
 {
     /** @var string */
@@ -117,7 +118,10 @@ class CheckCommand extends Command
         // with one of ours is a fourth.
         $taskAgents = $this->checkAgents($config);
 
-        if ($skills['broken'] !== [] || $taskAgents['broken'] !== []) {
+        // The script and the settings entry that block a push to main or dev.
+        $pushBlock = $this->checkPushBlock($config);
+
+        if ($skills['broken'] !== [] || $taskAgents['broken'] !== [] || $pushBlock['broken'] !== []) {
             $this->newLine();
 
             if ($skills['broken'] !== []) {
@@ -130,10 +134,15 @@ class CheckCommand extends Command
                 $this->components->bulletList($taskAgents['broken']);
             }
 
+            if ($pushBlock['broken'] !== []) {
+                $this->components->error('The push block this package ships cannot work in this repo.');
+                $this->components->bulletList($pushBlock['broken']);
+            }
+
             return self::BROKEN;
         }
 
-        if ($stale->isEmpty() && $skills['stale'] === [] && $taskAgents['stale'] === []) {
+        if ($stale->isEmpty() && $skills['stale'] === [] && $taskAgents['stale'] === [] && $pushBlock['stale'] === []) {
             return self::OK;
         }
 
@@ -157,7 +166,12 @@ class CheckCommand extends Command
             $this->components->bulletList($taskAgents['stale']);
         }
 
-        $this->components->bulletList(['Fix: run ['.Repo::command('boost:update').'] and commit the result, including .claude/agents/ and .claude/rules/.']);
+        if ($pushBlock['stale'] !== []) {
+            $this->components->error(sprintf('%d push block item(s) are behind %s.', count($pushBlock['stale']), self::PACKAGE));
+            $this->components->bulletList($pushBlock['stale']);
+        }
+
+        $this->components->bulletList(['Fix: run ['.Repo::command('boost:update').'] and commit the result, including .claude/agents/, .claude/rules/, .claude/hooks/ and .claude/settings.json.']);
 
         return self::STALE;
     }
@@ -304,83 +318,9 @@ class CheckCommand extends Command
         }
 
         foreach ($sets as $dir => $set) {
-            $ignoredReported = false;
-
-            // Never follow a symlinked managed directory. Sync leaves it alone too, so
-            // boost:update will not fix this: the person has to replace the link.
-            $refusal = ManagedDirectory::refusal(Repo::path($dir));
-
-            if ($refusal !== null) {
-                $stale[] = sprintf(
-                    '%s %s. playbook does not follow it and Claude Code does not load symlinked project files. Replace it with a real directory, then run boost:update.',
-                    $dir,
-                    $refusal
-                );
-                $this->components->twoColumnDetail($set['label'].' <fg=gray>'.$dir.'</>', '<fg=red>STALE</>');
-
-                continue;
-            }
-
-            foreach ($set['expected'] as $name => $source) {
-                $target = Repo::path($dir.DIRECTORY_SEPARATOR.$name);
-                $shown = $dir.'/'.$name;
-                $label = $set['label'].' <fg=gray>'.$shown.'</>';
-
-                if (is_link($target)) {
-                    $stale[] = $shown.' is a symlink; Claude Code does not load symlinked project files. Run boost:update.';
-                    $this->components->twoColumnDetail($label, '<fg=red>STALE</>');
-
-                    continue;
-                }
-
-                if (! is_file($target)) {
-                    $stale[] = $shown.' is not installed.';
-                    $this->components->twoColumnDetail($label, '<fg=red>MISSING</>');
-
-                    continue;
-                }
-
-                $installed = (string) file_get_contents($target);
-                $packaged = (string) file_get_contents($source);
-
-                if ($installed !== $packaged) {
-                    $stale[] = sprintf(
-                        '%s differs from the packaged source (installed %d bytes, packaged %d).',
-                        $shown,
-                        strlen($installed),
-                        strlen($packaged)
-                    );
-                    $this->components->twoColumnDetail($label, '<fg=red>STALE</>');
-
-                    continue;
-                }
-
-                if ($this->isUnreachableByClone($target)) {
-                    // One message per directory: the same ignore rule hides every file in it.
-                    if (! $ignoredReported) {
-                        $broken[] = sprintf('%s is gitignored and untracked — Boost writes it, git discards it, and a teammate who clones this repo gets nothing.', $dir);
-                        $broken[] = 'Fix: stop ignoring '.$dir.' — ignore only the per-person files under .claude/ — then commit it.';
-                        $ignoredReported = true;
-                    }
-
-                    $this->components->twoColumnDetail($label, '<fg=red>IGNORED</>');
-
-                    continue;
-                }
-
-                $this->components->twoColumnDetail($label, '<fg=green>current</>');
-            }
-
-            foreach ($this->managedFiles($dir) as $name) {
-                if (array_key_exists($name, $set['expected'])) {
-                    continue;
-                }
-
-                $shown = $dir.'/'.$name;
-
-                $stale[] = $shown.' is not shipped by '.self::PACKAGE.' (retired, or opted out). Run boost:update.';
-                $this->components->twoColumnDetail($set['label'].' <fg=gray>'.$shown.'</>', '<fg=red>RETIRED</>');
-            }
+            $found = $this->checkManagedDirectory($dir, $set['label'], $set['expected']);
+            $broken = [...$broken, ...$found['broken']];
+            $stale = [...$stale, ...$found['stale']];
         }
 
         if (AgentCatalog::enabled()) {
@@ -411,6 +351,140 @@ class CheckCommand extends Command
                     );
                 }
             }
+        }
+
+        return ['broken' => $broken, 'stale' => $stale];
+    }
+
+    /**
+     * The push block: its script, and the entry in .claude/settings.json that runs it. It has no
+     * opt-out, so only a repo without Claude Code skips it. Writes nothing.
+     *
+     * @return array{broken: list<string>, stale: list<string>}
+     */
+    protected function checkPushBlock(Config $config): array
+    {
+        if (! in_array('claude_code', $config->getAgents(), true)) {
+            $this->components->twoColumnDetail('Push block', '<fg=gray>skipped: Claude Code not enabled</>');
+
+            return ['broken' => [], 'stale' => []];
+        }
+
+        ['broken' => $broken, 'stale' => $stale] = $this->checkManagedDirectory(AgentCatalog::HOOKS_DIR, 'Push block', AgentCatalog::hooks());
+
+        $path = Repo::path(HookSettings::PATH);
+        $label = 'Push block <fg=gray>'.HookSettings::PATH.'</>';
+
+        try {
+            $installed = (new HookSettings)->wanted() === null;
+        } catch (Throwable $e) {
+            $broken[] = sprintf('%s: %s, so boost:update cannot add the push block. Fix the file first.', HookSettings::PATH, $e->getMessage());
+            $this->components->twoColumnDetail($label, '<fg=red>BROKEN</>');
+
+            return ['broken' => $broken, 'stale' => $stale];
+        }
+
+        if (! $installed) {
+            $stale[] = HookSettings::PATH.' does not hold the push block hook (missing or changed). Run boost:update.';
+            $this->components->twoColumnDetail($label, '<fg=red>STALE</>');
+        } elseif ($this->isUnreachableByClone($path)) {
+            $broken[] = sprintf('%s is gitignored and untracked — a teammate who clones this repo gets no push block.', HookSettings::PATH);
+            $broken[] = 'Fix: stop ignoring '.HookSettings::PATH.' — ignore only the per-person files under .claude/ — then commit it.';
+            $this->components->twoColumnDetail($label, '<fg=red>IGNORED</>');
+        } else {
+            $this->components->twoColumnDetail($label, '<fg=green>current</>');
+        }
+
+        return ['broken' => $broken, 'stale' => $stale];
+    }
+
+    /**
+     * One managed directory: every expected file present, faithful and committable, and no
+     * other file beside them.
+     *
+     * @param  array<string, string>  $expected  filename => absolute path of its source
+     * @return array{broken: list<string>, stale: list<string>}
+     */
+    protected function checkManagedDirectory(string $dir, string $kind, array $expected): array
+    {
+        $broken = [];
+        $stale = [];
+        $ignoredReported = false;
+
+        // Never follow a symlinked managed directory. Sync leaves it alone too, so
+        // boost:update will not fix this: the person has to replace the link.
+        $refusal = ManagedDirectory::refusal(Repo::path($dir));
+
+        if ($refusal !== null) {
+            $stale[] = sprintf(
+                '%s %s. playbook does not follow it and Claude Code does not load symlinked project files. Replace it with a real directory, then run boost:update.',
+                $dir,
+                $refusal
+            );
+            $this->components->twoColumnDetail($kind.' <fg=gray>'.$dir.'</>', '<fg=red>STALE</>');
+
+            return ['broken' => $broken, 'stale' => $stale];
+        }
+
+        foreach ($expected as $name => $source) {
+            $target = Repo::path($dir.DIRECTORY_SEPARATOR.$name);
+            $shown = $dir.'/'.$name;
+            $label = $kind.' <fg=gray>'.$shown.'</>';
+
+            if (is_link($target)) {
+                $stale[] = $shown.' is a symlink; Claude Code does not load symlinked project files. Run boost:update.';
+                $this->components->twoColumnDetail($label, '<fg=red>STALE</>');
+
+                continue;
+            }
+
+            if (! is_file($target)) {
+                $stale[] = $shown.' is not installed.';
+                $this->components->twoColumnDetail($label, '<fg=red>MISSING</>');
+
+                continue;
+            }
+
+            $installed = (string) file_get_contents($target);
+            $packaged = (string) file_get_contents($source);
+
+            if ($installed !== $packaged) {
+                $stale[] = sprintf(
+                    '%s differs from the packaged source (installed %d bytes, packaged %d).',
+                    $shown,
+                    strlen($installed),
+                    strlen($packaged)
+                );
+                $this->components->twoColumnDetail($label, '<fg=red>STALE</>');
+
+                continue;
+            }
+
+            if ($this->isUnreachableByClone($target)) {
+                // One message per directory: the same ignore rule hides every file in it.
+                if (! $ignoredReported) {
+                    $broken[] = sprintf('%s is gitignored and untracked — Boost writes it, git discards it, and a teammate who clones this repo gets nothing.', $dir);
+                    $broken[] = 'Fix: stop ignoring '.$dir.' — ignore only the per-person files under .claude/ — then commit it.';
+                    $ignoredReported = true;
+                }
+
+                $this->components->twoColumnDetail($label, '<fg=red>IGNORED</>');
+
+                continue;
+            }
+
+            $this->components->twoColumnDetail($label, '<fg=green>current</>');
+        }
+
+        foreach ($this->managedFiles($dir) as $name) {
+            if (array_key_exists($name, $expected)) {
+                continue;
+            }
+
+            $shown = $dir.'/'.$name;
+
+            $stale[] = $shown.' is not shipped by '.self::PACKAGE.' (retired, or opted out). Run boost:update.';
+            $this->components->twoColumnDetail($kind.' <fg=gray>'.$shown.'</>', '<fg=red>RETIRED</>');
         }
 
         return ['broken' => $broken, 'stale' => $stale];

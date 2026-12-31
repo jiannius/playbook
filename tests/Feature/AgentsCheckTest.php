@@ -172,6 +172,8 @@ it('reports STALE when disabled but managed files are still installed', function
 it('reports OK and says disabled when disabled and nothing is installed', function () {
     $dir = $this->fakeProject(boostJson(), installAgents: false);
     agentsGuidelinesCurrent($dir, $this->renderedGuidelines());
+    // The push block has no opt-out.
+    $this->installPushBlock($dir);
 
     config(['playbook.agents.enabled' => false]);
 
@@ -231,6 +233,7 @@ it('says disabled, not RETIRED, when disabled and only a dotfile is left behind'
 
     mkdir($dir.'/.claude/agents/playbook', 0755, true);
     file_put_contents($dir.'/.claude/agents/playbook/.DS_Store', 'finder');
+    $this->installPushBlock($dir);
 
     config(['playbook.agents.enabled' => false]);
 
