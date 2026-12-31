@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Jiannius\Playbook\Agents\HookSettings;
 use Symfony\Component\Process\Process;
 
 /**
@@ -367,4 +368,57 @@ it('finishes a 20 KB command well under two seconds', function (string $command,
 
 it('does not crash on parentheses nested without end', function () {
     expect(blockPush(str_repeat('(', 10000).' push', pushRepo()))->toBe('pass');
+});
+
+/**
+ * The command exactly as settings.json holds it, run the way Claude Code runs a hook: by a shell,
+ * with CLAUDE_PROJECT_DIR set, from wherever the session stands.
+ *
+ * @return array{int, string} exit code and stdout
+ */
+function runHookCommand(string $projectDir, string $cwd): array
+{
+    $process = new Process(['/bin/sh', '-c', HookSettings::COMMAND], $cwd, ['CLAUDE_PROJECT_DIR' => $projectDir]);
+    $process->setInput((string) json_encode(['cwd' => $cwd, 'tool_input' => ['command' => 'git push origin main']]));
+    $process->run();
+
+    return [$process->getExitCode(), $process->getOutput()];
+}
+
+/** A project whose path has a space in it, holding $script, or none when null. */
+function hookProject(?string $script): string
+{
+    $dir = pushDir().'/my project';
+    mkdir($dir.'/.claude/hooks/playbook', 0755, true);
+    mkdir($dir.'/sub/folder', 0755, true);
+
+    if ($script !== null) {
+        file_put_contents($dir.'/'.HookSettings::SCRIPT, $script);
+    }
+
+    return $dir;
+}
+
+it('refuses through the settings command, from a subfolder', function () {
+    $dir = hookProject((string) file_get_contents(dirname(__DIR__, 2).'/resources/claude/hooks/block-push.sh'));
+
+    [$code, $output] = runHookCommand($dir, $dir.'/sub/folder');
+
+    expect($code)->toBe(0)->and($output)->toContain('"permissionDecision":"deny"');
+});
+
+it('lets the command through when the script is not there', function () {
+    $dir = hookProject(null);
+
+    expect(runHookCommand($dir, $dir))->toBe([0, '']);
+});
+
+it('never blocks when the script is broken', function () {
+    // A syntax error makes bash exit 2, which Claude Code would read as "block this".
+    $dir = hookProject("case in\n");
+
+    [$code, $output] = runHookCommand($dir, $dir);
+
+    expect($code)->toBe(0)
+        ->and(json_decode($output, true))->toBe(['systemMessage' => 'playbook: the push block could not run.']);
 });

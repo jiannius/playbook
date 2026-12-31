@@ -92,7 +92,9 @@ it('writes the whole install to the package root and nothing to any skeleton', f
         // playbook's half, minus what a package skips.
         expect(array_map('basename', glob($package.'/.claude/agents/playbook/*.md')))->toBe([
             'architect.md', 'auditor.md', 'debugger.md', 'dependency-updater.md', 'plan-executor.md', 'pr-fixer.md', 'pr-reviewer.md',
-        ])->and(glob($package.'/.claude/rules/playbook/*.md'))->toHaveCount(3);
+        ])->and(glob($package.'/.claude/rules/playbook/*.md'))->toHaveCount(3)
+            ->and(array_map('basename', glob($package.'/.claude/hooks/playbook/*')))->toBe(['block-push.sh'])
+            ->and((string) file_get_contents($package.'/.claude/settings.json'))->toContain('.claude/hooks/playbook/block-push.sh');
 
         $skills = array_map('basename', glob($package.'/.claude/skills/jiannius-*', GLOB_ONLYDIR));
 
