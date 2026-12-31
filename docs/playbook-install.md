@@ -482,12 +482,12 @@ wrong type, or is a symlink is reported and never written.
 **What it refuses.** `main` and `dev` only: not `master`. A refspec that lands on either (`main`,
 `HEAD:main`, `+main`, `--delete dev`), `--all`, `--branches`, `--mirror`, the matching refspec `:`,
 and a bare push or `HEAD` from `main` or `dev`, or a bare push from a branch whose upstream is one
-of them. `--dry-run` is treated the same. Push text inside a quoted string or a heredoc body is not
-a push, so a commit message can name one. It follows `cd` and `git -C`. When it cannot tell where a
-push goes (a variable or substitution in the remote or refspec, an unknown directory, a `git
-checkout` or `git switch` earlier in the command), it lets the command through and says so. It only
-ever refuses or stays out of the way: it never approves a command, so permission prompts are
-unchanged.
+of them. `--dry-run` is treated the same. Push text inside a quoted string or a heredoc body is read
+as text, so a commit message can name one; `$(…)` inside double quotes is still read as a command. It
+follows `cd` and `git -C`. When it cannot tell where a push goes (a variable or substitution in the
+remote or refspec, an unknown directory, a `git checkout` or `git switch` earlier in the command), it
+lets the command through and says so. It only ever refuses or stays out of the way: it never approves
+a command, so permission prompts are unchanged.
 
 **No deny rules.** A `permissions.deny` pattern cannot see the current branch or its upstream, so it
 cannot judge a bare `git push`, and it cannot say "open a pull request instead". playbook writes
@@ -497,9 +497,11 @@ none, and the project's deny list stays its own.
 `bash -c`, behind a command such as `timeout` or `xargs`, or through the GitHub API is not seen, and
 neither is one from another editor or a terminal. It also reads shell text simply: a push after a
 `$'…'` string holding an escaped quote, or after a heredoc closed as `EOF)` on one line, is missed.
-A person who means to push to `main` or `dev` types the command there. It binds Claude Code only, a hook is inert until the folder is trusted, and
-anyone with commit access can edit the settings file. A rule that has to hold for everyone belongs
-in branch protection and CI.
+So is one that bash runs from inside text: in backticks inside double quotes, or in backticks or
+`$(…)` inside a heredoc whose delimiter is not quoted (`<<EOF`). A person who means to push to `main`
+or `dev` types the command there. It binds Claude Code only, a hook is inert until the folder is
+trusted, and anyone with commit access can edit the settings file. A rule that has to hold for
+everyone belongs in branch protection and CI.
 
 **What `playbook:check` verifies.**
 
