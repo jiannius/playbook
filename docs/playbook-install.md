@@ -495,8 +495,9 @@ none, and the project's deny list stays its own.
 
 **A seatbelt, not a lock.** It guards against mistakes. A push made by a script, a git alias,
 `bash -c`, behind a command such as `timeout` or `xargs`, or through the GitHub API is not seen, and
-neither is one from another editor or a terminal. A person who means to push to `main` or `dev`
-types the command there. It binds Claude Code only, a hook is inert until the folder is trusted, and
+neither is one from another editor or a terminal. It also reads shell text simply: a push after a
+`$'…'` string holding an escaped quote, or after a heredoc closed as `EOF)` on one line, is missed.
+A person who means to push to `main` or `dev` types the command there. It binds Claude Code only, a hook is inert until the folder is trusted, and
 anyone with commit access can edit the settings file. A rule that has to hold for everyone belongs
 in branch protection and CI.
 
